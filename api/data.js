@@ -1,5 +1,5 @@
 import postgres from 'postgres';
-import { createHmac, randomBytes, scryptSync, pbkdf2Sync, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { getAiMonitoring } from './ai-events.js';
 import { emailsHabilitados, enviarEmail, emailReseteo } from './_email.js';
 import { manejarExtra, categoriaTarea, parseMonto, asegurarCategoria } from './_extra.js';
@@ -41,9 +41,10 @@ const arVencIn=v=>{if(!v)return null;const s=String(v).trim();if(!s)return null;
 const row=a=>a[0];
 const montoTarea=v=>{const n=parseMonto(v);return Number.isFinite(n)&&n>0?n:null};
 function weekStartAR(){const now=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Argentina/Buenos_Aires'}));now.setDate(now.getDate()-now.getDay());now.setHours(0,0,0,0);return now.toISOString().slice(0,10)}
-const hash=p=>{const s=randomBytes(16).toString('hex');return `pbkdf2:${s}:${pbkdf2Sync(p,s,210000,64,'sha512').toString('hex')}`};
-const matches=(p,stored)=>{const parts=String(stored).split(':');const modern=parts[0]==='pbkdf2',s=modern?parts[1]:parts[0],h=modern?parts[2]:parts[1],a=Buffer.from(h||'','hex'),b=modern?pbkdf2Sync(p,s,210000,64,'sha512'):scryptSync(p,s,64);return a.length===b.length&&timingSafeEqual(a,b)};
 const secret=()=>process.env.SESSION_SECRET||process.env.DATABASE_URL;
+const passwordPepper=()=>process.env.PASSWORD_PEPPER||secret();
+const hash=p=>{const s=randomBytes(16).toString('hex');return `hmac:${s}:${createHmac('sha256',passwordPepper()).update(`${s}:${p}`).digest('hex')}`};
+const matches=(p,stored)=>{const parts=String(stored).split(':');const modern=parts[0]==='hmac',s=modern?parts[1]:parts[0],h=modern?parts[2]:parts[1],a=Buffer.from(h||'','hex'),b=modern?Buffer.from(createHmac('sha256',passwordPepper()).update(`${s}:${p}`).digest('hex'),'hex'):scryptSync(p,s,64);return a.length===b.length&&timingSafeEqual(a,b)};
 const token=u=>{const p=Buffer.from(JSON.stringify({id:u.id,email:u.email,exp:Date.now()+1000*60*60*24*30})).toString('base64url');return p+'.'+createHmac('sha256',secret()).update(p).digest('base64url')};
 const userFrom=req=>{const c=req.headers.cookie||'',m=c.match(/(?:^|;\\s*)progreso_session=([^;]+)/);if(!m)return null;const [p,s]=decodeURIComponent(m[1]).split('.'),sig=createHmac('sha256',secret()).update(p).digest('base64url');if(!p||!s||sig!==s)return null;try{const u=JSON.parse(Buffer.from(p,'base64url'));return u.exp>Date.now()?u:null}catch{return null}};
 const cookie=v=>`progreso_session=${encodeURIComponent(v)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`;
