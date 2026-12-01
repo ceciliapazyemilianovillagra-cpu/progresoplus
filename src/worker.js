@@ -49,6 +49,7 @@ function assetRequest(request,url){
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
+    if(env.PASSWORD_PEPPER)process.env.PASSWORD_PEPPER=env.PASSWORD_PEPPER;
     if(env.HYPERDRIVE?.connectionString){
       process.env.DATABASE_URL=env.HYPERDRIVE.connectionString;
       process.env.HYPERDRIVE_ACTIVE='1';
