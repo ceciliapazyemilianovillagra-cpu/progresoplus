@@ -27,7 +27,7 @@ export default async function handler(req, res) {
     const tipo = String(body.tipo || '').toLowerCase();
     if (!['tarea', 'gasto', 'ingreso', 'idea'].includes(tipo)) return res.status(400).json({ ok: false, mensaje: 'Falta indicar el tipo: tarea, gasto, ingreso o idea' });
 
-    sql = postgres(process.env.DATABASE_URL, { ssl: 'require', prepare: false, max: 1, idle_timeout: 5 });
+    sql = postgres(process.env.DATABASE_URL, process.env.HYPERDRIVE_ACTIVE ? { prepare: true, max: 1, idle_timeout: 5 } : { ssl: 'require', prepare: false, max: 1, idle_timeout: 5 });
     await sql`SET timezone='America/Argentina/Buenos_Aires'`;
     const hash = createHmac('sha256', secret()).update(token).digest('hex');
     const [cfg] = await sql`SELECT usuario_id::text AS id FROM configuracion_usuario WHERE atajo_token_hash=${hash}`;

@@ -52,7 +52,7 @@ const clear='progreso_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=
 export default async function handler(req,res){
  try{
   if(!process.env.DATABASE_URL)throw Error('Falta configurar DATABASE_URL en Vercel');
-  const p={...req.query,...(typeof req.body==='object'&&req.body?req.body:{})},sql=postgres(process.env.DATABASE_URL,{ssl:'require',prepare:false,max:1,idle_timeout:5});
+  const p={...req.query,...(typeof req.body==='object'&&req.body?req.body:{})},sql=postgres(process.env.DATABASE_URL,process.env.HYPERDRIVE_ACTIVE?{prepare:true,max:1,idle_timeout:5}:{ssl:'require',prepare:false,max:1,idle_timeout:5});
   await sql`SET timezone='America/Argentina/Buenos_Aires'`;
   if(p.action==='register'){
    const email=text(p.email,'Email').toLowerCase(),password=text(p.password,'Contraseña'),usuario=text(p.usuario||email.split('@')[0],'Usuario').toLowerCase();

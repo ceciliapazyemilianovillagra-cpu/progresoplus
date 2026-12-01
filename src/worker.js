@@ -49,6 +49,10 @@ function assetRequest(request,url){
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
+    if(env.HYPERDRIVE?.connectionString){
+      process.env.DATABASE_URL=env.HYPERDRIVE.connectionString;
+      process.env.HYPERDRIVE_ACTIVE='1';
+    }else process.env.HYPERDRIVE_ACTIVE='';
     const handler=handlers[url.pathname];
     if(handler){
       if(request.method==='OPTIONS')return new Response(null,{headers:{'Access-Control-Allow-Origin':url.origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}});

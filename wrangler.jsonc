@@ -4,6 +4,7 @@
   "main": "./src/worker.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
+  "hyperdrive": [{"binding": "HYPERDRIVE", "id": "c9f845047c6245f0835c78cbac50aecf"}],
   "assets": {
     "directory": ".",
     "binding": "ASSETS",

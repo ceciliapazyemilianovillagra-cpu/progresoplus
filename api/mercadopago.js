@@ -90,7 +90,7 @@ async function ensureAccountForPayment(sql, payment) {
 export default async function handler(req, res) {
   try {
     if (!process.env.DATABASE_URL) throw Error('Falta configurar DATABASE_URL en Vercel');
-    const sql = postgres(process.env.DATABASE_URL, { ssl: 'require', prepare: false, max: 1, idle_timeout: 5 });
+    const sql = postgres(process.env.DATABASE_URL, process.env.HYPERDRIVE_ACTIVE ? { prepare: true, max: 1, idle_timeout: 5 } : { ssl: 'require', prepare: false, max: 1, idle_timeout: 5 });
 
 
     // 1) Crear el link de pago (lo llama el botón "Comprar" de comprar.html)
