@@ -67,7 +67,8 @@ export default async function handler(req,res){
   }
   if(p.action==='login'){
    const login=text(p.usuario||p.email,'Usuario').toLowerCase(),u=row(await sql`SELECT id::text,email,usuario,nombre,rol,password_hash FROM usuarios WHERE lower(usuario)=${login} OR email=${login}`);
-   if(!u||!matches(text(p.password,'Contraseña'),u.password_hash))throw Error('Usuario o contraseña incorrectos');
+   if(!u)throw Error('No encontramos ese usuario');
+   if(!matches(text(p.password,'Contraseña'),u.password_hash))throw Error('La contraseña no coincide');
    const clean={id:u.id,email:u.email,usuario:u.usuario,nombre:u.nombre,rol:u.rol};res.setHeader('Set-Cookie',cookie(token(clean)));return res.status(200).json({ok:true,data:{user:clean}});
   }
   if(p.action==='logout'){res.setHeader('Set-Cookie',clear);return res.status(200).json({ok:true,data:{}})}
