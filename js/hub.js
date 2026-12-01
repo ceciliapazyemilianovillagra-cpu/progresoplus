@@ -88,6 +88,7 @@ ${dashCard('Gastos de los últimos 14 días','Cuánto gastaste cada día. La bar
 ${dashCard('Calorías de los últimos 7 días','Lo que comiste cada día. La línea marrón es lo que gasta tu cuerpo.',cal7,'nutricion')}
 ${dashCard('Tu peso','Cómo viene tu peso en los últimos 3 meses.',svgLinea(pts,MARRON),'fisico')}
 ${dashCard('Hábitos de la semana','Qué porcentaje de tus hábitos cumpliste cada día'+(habHoy?'. Hoy: '+habHoy+'%':'')+'.',hab7,'fisico')}
+${dashCard('Energía y plenitud','Hábitos concretos para cuidar tu vitalidad, libido y salud sexual.','<div class="dash-vacio">Sueño · movimiento · glucosa · conexión</div>','energia')}
 ${lista}
 </div>
 </section>`;
