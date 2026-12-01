@@ -45,7 +45,8 @@ function dashCard(titulo,sub,cuerpo,dest){return `<a class="dash-card dash-link"
 function hub(){
   if(INICIO===null)setTimeout(cargarInicio,0);
   const nombre=esc((AUTH?.user?.nombre||'').split(' ')[0]||''),hoy=today(),I=INICIO||INICIO_ULT,premium=!!AUTH?.settings?.recordatorios_premium,agendaActiva=premium||AUTH?.user?.rol==='admin',cargando='…';
-  const cab=`<div class="hub-greet"><h1>Hola, ${nombre}</h1><p class="hub-sub">Así venís hoy.</p></div><div class="gsearch"><input id="gq" value="${esc(BUSQ.q)}" placeholder="Buscar en tareas, gastos, notas e ideas…" autocomplete="off" onkeydown="if(event.key==='Enter')buscarGlobal(this.value)"><button onclick="buscarGlobal($('#gq').value)" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></div>`;
+  const cab=`<div class="hub-greet"><h1>Hola, ${nombre}</h1><p class="hub-sub">Así venís hoy.</p></div><div class="gsearch"><input id="gq" value="${esc(BUSQ.q)}" placeholder="Buscar en tareas, notas e ideas…" autocomplete="off" onkeydown="if(event.key==='Enter')buscarGlobal(this.value)"><button onclick="buscarGlobal($('#gq').value)" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></div>`;
+  const tareaRapida=`<button class="home-task-cta" onclick="openForm('tareas')"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><b>Nueva tarea</b><small>Organizá tu día en un toque</small></button>`;
   if(BUSQ.res)return `<section class="view on hub-view tiles-view">${cab}${buscarResultadosHtml()}</section>`;
   const frase=fraseInicioHtml();
 
@@ -60,8 +61,6 @@ function hub(){
 
   // ---- indicadores
   const kTareas=agendaActiva?`<a class="kpi k-brown" ${kpiLink('recordatorios')}><small>Tareas para hoy</small><b>${deHoy.length}</b><span>${atras.length?atras.length+' atrasada'+(atras.length===1?'':'s'):'Nada atrasado'}</span></a>`:'';
-  const balMes=I?I.ingresoMes-I.gastoMes:0;
-  const kGasto=`<a class="kpi" ${kpiLink('finanzas')}><small>Gastado este mes</small><b>${I?money(I.gastoMes):cargando}</b><span>${I?(I.ingresoMes?'Ingresos '+money(I.ingresoMes)+' · balance '+(balMes<0?'-':'')+money(Math.abs(balMes)):'Todavía sin ingresos cargados'):''}</span></a>`;
   let kcalSub='';if(I){if(!bal)kcalSub='Completá tus datos en Cuerpo para comparar';else if(!I.kcalHoy)kcalSub='Todavía no cargaste comidas hoy';else{const d=I.kcalHoy-tdee;kcalSub=d<-100?'Déficit de '+Math.abs(d)+' kcal':d>100?'Superávit de '+d+' kcal':'Mantenimiento'}}
   const kCal=`<a class="kpi" ${kpiLink('nutricion')}><small>Calorías de hoy</small><b>${I?I.kcalHoy+(bal?' <i>de '+tdee+'</i>':''):cargando}</b><span>${kcalSub}</span></a>`;
   const falta=ultimo&&objetivo?+(ultimo.kg-objetivo).toFixed(1):null;
@@ -80,15 +79,13 @@ function hub(){
 
   const lista=agendaActiva?`<div class="dash-card dash-wide"><h2>Para hacer hoy<a class="dash-more" ${kpiLink('recordatorios')}>Ir a la Agenda ›</a></h2><p class="sub">Tareas de hoy y las que quedaron atrasadas. Tildá las que ya hiciste.</p>${[...atras,...deHoy].slice(0,8).map(taskItem).join('')||'<div class="dash-vacio">No tenés nada pendiente para hoy.</div>'}${atras.length+deHoy.length>8?'<div class="sub" style="margin-top:8px">Hay más tareas en la Agenda.</div>':''}</div>`:'';
 
-  return `<section class="view on hub-view tiles-view">${cab}${frase}
-<div class="dash-kpis">${kTareas}${kGasto}${kCal}${kPeso}</div>
+  return `<section class="view on hub-view tiles-view">${cab}${tareaRapida}${frase}
+<div class="dash-kpis">${kTareas}${kCal}${kPeso}</div>
 <div class="dash-charts">
-${dashCard('En qué gastás este mes','Tus gastos por rubro, del que más al que menos.',rubros,'finanzas')}
-${dashCard('Gastos de los últimos 14 días','Cuánto gastaste cada día. La barra marrón es hoy.',gastos14,'finanzas')}
+${dashCard('Energía y plenitud','Hábitos concretos para cuidar tu vitalidad, libido y salud sexual.','<div class="dash-vacio">Sueño · movimiento · glucosa · conexión</div>','energia')}
 ${dashCard('Calorías de los últimos 7 días','Lo que comiste cada día. La línea marrón es lo que gasta tu cuerpo.',cal7,'nutricion')}
 ${dashCard('Tu peso','Cómo viene tu peso en los últimos 3 meses.',svgLinea(pts,MARRON),'fisico')}
 ${dashCard('Hábitos de la semana','Qué porcentaje de tus hábitos cumpliste cada día'+(habHoy?'. Hoy: '+habHoy+'%':'')+'.',hab7,'fisico')}
-${dashCard('Energía y plenitud','Hábitos concretos para cuidar tu vitalidad, libido y salud sexual.','<div class="dash-vacio">Sueño · movimiento · glucosa · conexión</div>','energia')}
 ${lista}
 </div>
 </section>`;
