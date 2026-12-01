@@ -1,5 +1,5 @@
 let VISTA_PREV=null;
-// VidaPlus - modulo core
+// Progreso+ - modulo core
 const VIEWS={};
 function module(kind){const f=VIEWS[kind];return f?f(kind):viewDiario()}
 function viewDiario(){let arr=DB.diario;return `<div class="module-head"><h1>Diario</h1><p>Guardá una nota de tu día.</p></div><div class="section"><h2>Notas</h2><button class="link" onclick="openForm('diario')">Agregar nota</button></div><div class="card">${arr.slice().sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(x=>item(x,'diario',fmt(x.fecha),esc(x.texto))).join('')||'<div class="empty">Escribí cómo estuvo tu día.</div>'}</div>`;}
@@ -8,7 +8,7 @@ const LOGO_URL='/app-icon.svg';
 
 let DB={tareas:[],pesos:[],entrenamientos:[],habitos:[],habitoLogs:[],diario:[],comidas:[]},AUTH=null,view='hub',verArchivados=false,calMonth=new Date(),calSel=null,USERS=[],AI_MONITOR=null;
 const $=s=>document.querySelector(s),today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'}),esc=s=>String(s??'').replace(/[&<>'"]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[x])),fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('es-AR',{day:'numeric',month:'short'});
-document.querySelector('.brand').innerHTML='<img src="'+LOGO_URL+'" alt="Logo VidaPlus">VidaPlus';
+document.querySelector('.brand').innerHTML='<img src="'+LOGO_URL+'" alt="Logo Progreso+">Progreso+';
 async function api(action,p={}){let r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action,...p})});let j=await r.json();if(!j.ok)throw Error(j.error);return j.data}
 function busy(x,label){$('#load').classList.toggle('show',x);if(x)$('#loadLabel').textContent=label||'Procesando…'}
 function say(x){let t=$('#toast');t.textContent=x;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}

@@ -2,8 +2,15 @@
   "name": "progresoplus",
   "private": true,
   "version": "1.0.0",
+  "scripts": {
+    "check": "node --check src/worker.js && node --check api/data.js",
+    "deploy:cloudflare": "wrangler deploy"
+  },
   "dependencies": {
     "postgres": "^3.4.5"
+  },
+  "devDependencies": {
+    "wrangler": "^4.51.0"
   },
   "type": "module"
 }

@@ -1,13 +1,15 @@
 import postgres from 'postgres';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { getAiMonitoring } from './ai-events.js';
 import { emailsHabilitados, enviarEmail, emailReseteo } from './_email.js';
 import { manejarExtra, categoriaTarea, parseMonto, asegurarCategoria } from './_extra.js';
+import amorParejas from './books/para-el-amor-y-las-parejas.json';
+import dolorNoMio from './books/este-dolor-no-es-mio.json';
 
-const BOOKS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'books');
+const BOOKS=[
+ {archivo:'para-el-amor-y-las-parejas.json',libro:amorParejas},
+ {archivo:'este-dolor-no-es-mio.json',libro:dolorNoMio}
+];
 
 function extraerSeccionLectura(html,tituloH2){
  const re=new RegExp('<h2>'+tituloH2+'</h2><h3>(.*?)</h3>([\\s\\S]*?)(?=<h2>|<div class="row pred_video)');
@@ -101,8 +103,8 @@ export default async function handler(req,res){
   let data;
   switch(p.action){
    case 'getAiMonitoring':data=await getAiMonitoring();break;
-   case 'listBooks':{let files=[];try{files=readdirSync(BOOKS_DIR).filter(f=>f.endsWith('.json'))}catch{files=[]}data=files.map(f=>{try{const libro=JSON.parse(readFileSync(join(BOOKS_DIR,f),'utf8'));return{archivo:f,titulo:libro.titulo||f,autor:libro.autor||'',capitulos:Array.isArray(libro.capitulos)?libro.capitulos.length:0}}catch{return null}}).filter(Boolean);break}
-   case 'getMotivacion':{let files=[];try{files=readdirSync(BOOKS_DIR).filter(f=>f.endsWith('.json'))}catch{throw Error('No hay libros cargados todavía')}if(!files.length)throw Error('No hay libros cargados todavía');if(p.archivo)files=files.filter(f=>f===p.archivo);if(!files.length)throw Error('Libro no encontrado');const candidatos=[];for(const f of files){try{const libro=JSON.parse(readFileSync(join(BOOKS_DIR,f),'utf8'));for(const c of(Array.isArray(libro.capitulos)?libro.capitulos:[]))candidatos.push({archivo:f,libro:libro.titulo||f,autor:libro.autor||'',capitulo:c})}catch{}}if(!candidatos.length)throw Error('No hay capítulos cargados todavía');const excluir=Array.isArray(p.excluir)?p.excluir:[];let disponibles=candidatos.filter(c=>!excluir.includes(c.capitulo.titulo));if(!disponibles.length)disponibles=candidatos;data=disponibles[Math.floor(Math.random()*disponibles.length)];break}
+   case 'listBooks':{data=BOOKS.map(({archivo,libro})=>({archivo,titulo:libro.titulo||archivo,autor:libro.autor||'',capitulos:Array.isArray(libro.capitulos)?libro.capitulos.length:0}));break}
+   case 'getMotivacion':{let libros=BOOKS;if(p.archivo)libros=libros.filter(x=>x.archivo===p.archivo);if(!libros.length)throw Error('Libro no encontrado');const candidatos=[];for(const {archivo,libro} of libros)for(const c of(Array.isArray(libro.capitulos)?libro.capitulos:[]))candidatos.push({archivo,libro:libro.titulo||archivo,autor:libro.autor||'',capitulo:c});if(!candidatos.length)throw Error('No hay capítulos cargados todavía');const excluir=Array.isArray(p.excluir)?p.excluir:[];let disponibles=candidatos.filter(c=>!excluir.includes(c.capitulo.titulo));if(!disponibles.length)disponibles=candidatos;data=disponibles[Math.floor(Math.random()*disponibles.length)];break}
    case 'listUsers':data=await sql`SELECT u.id::text,u.email,u.usuario,u.nombre,u.rol,u.creado::text,COALESCE(c.recordatorios_premium,false) AS recordatorios_premium FROM usuarios u LEFT JOIN configuracion_usuario c ON c.usuario_id=u.id ORDER BY u.creado`;break;
    case 'createUser':{const email=text(p.email,'Email').toLowerCase(),usuario=text(p.usuario,'Usuario').toLowerCase(),password=text(p.password,'Contraseña');if(password.length<8)throw Error('La contraseña debe tener al menos 8 caracteres');data=row(await sql`INSERT INTO usuarios(email,usuario,nombre,password_hash,rol) VALUES (${email},${usuario},${text(p.nombre,'Nombre')},${hash(password)},${p.rol==='admin'?'admin':'user'}) RETURNING id::text,email,usuario,nombre,rol,creado::text`);await sql`INSERT INTO configuracion_usuario(usuario_id) VALUES (${data.id})`;break;}
    case 'updateUser':data=row(await sql`UPDATE usuarios SET email=${text(p.email,'Email').toLowerCase()},usuario=${text(p.usuario,'Usuario').toLowerCase()},nombre=${text(p.nombre,'Nombre')},rol=${p.rol==='admin'?'admin':'user'} WHERE id=${p.id} RETURNING id::text,email,usuario,nombre,rol,creado::text`);break;

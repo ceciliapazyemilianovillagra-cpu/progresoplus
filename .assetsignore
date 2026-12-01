@@ -1,0 +1,12 @@
+api/
+db/
+src/
+node_modules/
+.git/
+.env*
+package.json
+package-lock.json
+wrangler.jsonc
+vercel.json
+sellos.cjs
+.wrangler-dry-run/

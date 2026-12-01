@@ -1,6 +1,6 @@
 {
-  "name": "VidaPlus",
-  "short_name": "VidaPlus",
+  "name": "Progreso+",
+  "short_name": "Progreso+",
   "description": "Tu progreso, a tu ritmo.",
   "start_url": "/?source=homescreen",
   "display": "standalone",

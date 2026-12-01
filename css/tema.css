@@ -416,3 +416,17 @@ input,textarea,select,.quick-add input,.gsearch input{background:#f1ece3!importa
 .tabbar button{color:#5c675d!important;font-weight:700}
 .tabbar button.on{color:#e67339!important}
 @media(max-width:879px){.top{border-bottom:0!important}}
+
+/* Progreso+: superficie clara, azul sereno y acento cálido. */
+:root{--ink:#183a66;--muted:#667085;--line:#e3eaf3;--cream:#f4f6fb;--card:#fff;--violet:#183a66;--violet-2:#102b4e;--accent:#e8753d;--marron:#e8753d;--shadow:0 10px 30px -20px #183a6640}
+html,body,.app{background:#f4f6fb!important}
+h1,h2,h3,.big,.kpi b,.fin-tile b,.module-head h1,.hub-greet h1{font-family:'Manrope',system-ui,-apple-system,sans-serif!important;font-weight:800!important}
+.hub-greet h1,h1{font-size:clamp(30px,7vw,42px)!important;letter-spacing:-.045em!important}.hub-sub{font-size:15px!important}
+.card,details.mod-sec,.fin-box,.dash-card,.item.card,.kpi,.fin-tile,.t-lav,.t-mint,.t-sky{background:#fff!important;border:1px solid var(--line)!important;box-shadow:var(--shadow)!important}
+.kpi.k-brown,.fin-tiles .fin-tile:first-child,.fin-dark{background:#183a66!important}.dash-go,.dash-more{color:#e8753d!important}.rub-b{background:#eaf0f7!important}.rub-b i{background:#e8753d!important}
+.btn-b,.check.done{background:#e8753d!important;border-color:#e8753d!important}.save,.fin-go,.quick-add button,.gsearch button,.avatar{background:#183a66!important}.cancel,.chip,.fin-chips button,.qa-cats button,.circ-btn,.cal-head button,.mes-nav button{background:#edf2f8!important}.chip.on,.qa-cats button.on,.fin-seg button.on,.fin-chips button.on,.cal-cell.sel,.wk-day.sel{background:#183a66!important;border-color:#183a66!important}
+.sidebar-logo,.logo-sq{background:#183a66!important;font-family:'Manrope',system-ui,sans-serif!important;font-size:14px!important;font-weight:800!important}.brand{font-family:'Manrope',system-ui,sans-serif!important;font-weight:800!important}
+input,textarea,select,.quick-add input,.gsearch input{background:#f7f9fc!important;border:1px solid var(--line)!important}.tabbar{background:#fff!important;border-color:var(--line)!important}.tabbar button.on{color:#e8753d!important}
+.daily-note{display:grid;grid-template-columns:42px minmax(0,1fr) 30px;gap:14px;align-items:center;margin:0 0 20px;padding:18px 16px;background:linear-gradient(135deg,#183a66,#245083);color:#fff;border-radius:22px;box-shadow:0 14px 28px -18px #183a66aa}.daily-note-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:#ffffff1c}.daily-note-mark svg{width:21px;height:21px;fill:#ffb16f}.daily-note-kicker{margin:0 0 4px;font-size:10px;letter-spacing:.13em;font-weight:800;color:#dce9fb}.daily-note blockquote{margin:0;font-size:15px;font-weight:700;line-height:1.35}.daily-note small{display:block;margin-top:5px;color:#dce9fb;font-size:11px}.daily-note-more{border:0;background:#ffffff18;color:#fff;width:30px;height:30px;border-radius:50%;font-size:24px;line-height:1;cursor:pointer}.daily-note-more:focus-visible{outline:2px solid #ffb16f;outline-offset:3px}
+@media(max-width:540px){.hub-view{padding-left:16px!important;padding-right:16px!important}.daily-note{border-radius:20px;margin-bottom:16px}.daily-note blockquote{font-size:14px}.dash-kpis{gap:12px!important}.kpi{padding:18px!important}.kpi b{font-size:29px!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
