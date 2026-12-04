@@ -9,6 +9,7 @@ const CATS_TAREA = ['personal', 'familia', 'compras', 'presupuesto', 'trabajo'];
 const ESTADOS = ['nuevo', 'contactado', 'respondio', 'reunion', 'propuesta', 'pausa'];
 const MAX_FILAS = 500;
 
+import { manejarArte } from './_arte.js';
 export const categoriaTarea = v => (CATS_TAREA.includes(String(v)) ? String(v) : 'personal');
 
 // acepta 2026-10-08, 08/10/2026, 8-10-26
@@ -230,6 +231,6 @@ export async function manejarExtra(action, p, user, sql) {
       return { handled: true, data: { tareas, gastos, personas: [], diario, bandeja } };
     }
     default:
-      return { handled: false };
+      return await manejarArte(action, p, user, sql);
   }
 }

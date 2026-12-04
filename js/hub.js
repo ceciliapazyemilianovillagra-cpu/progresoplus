@@ -4,12 +4,24 @@ const MARRON='#e67339';
 const FRASES_INICIO=[
   {texto:'Un paso consciente hoy también es progreso.',referencia:'Progreso+ · hoy'},
   {texto:'Tu salud se construye con decisiones pequeñas y sostenidas.',referencia:'Progreso+ · constancia'},
+  {texto:'No hace falta hacerlo todo: alcanza con hacer lo próximo.',referencia:'Progreso+ · foco'},
+  {texto:'Lo que repetís cada día se vuelve parte de quién sos.',referencia:'Progreso+ · hábitos'},
+  {texto:'Descansar también es avanzar.',referencia:'Progreso+ · descanso'},
+  {texto:'Empezá chico, pero empezá hoy.',referencia:'Progreso+ · acción'},
+  {texto:'La constancia le gana a la motivación.',referencia:'Progreso+ · constancia'},
   {texto:'No temas, porque yo estoy contigo.',referencia:'Isaías 41:10'},
   {texto:'Todo lo puedo en Cristo que me fortalece.',referencia:'Filipenses 4:13'},
-  {texto:'El Señor es mi fuerza y mi escudo.',referencia:'Salmo 28:7'}
+  {texto:'El Señor es mi fuerza y mi escudo.',referencia:'Salmo 28:7'},
+  {texto:'Confía en el Señor con todo tu corazón.',referencia:'Proverbios 3:5'},
+  {texto:'Esfuérzate y sé valiente; no tengas miedo.',referencia:'Josué 1:9'},
+  {texto:'Mis ánimos se renuevan cada mañana.',referencia:'Lamentaciones 3:23'},
+  {texto:'Cantá lo que sentís: la música también es oración.',referencia:'Progreso+ · arte'}
 ];
-const FRASE_INICIO=FRASES_INICIO[Math.floor(Math.random()*FRASES_INICIO.length)];
-function fraseInicioHtml(){return `<aside class="daily-note" aria-label="Frase para hoy"><span class="daily-note-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 11.2H5.2A4.2 4.2 0 0 1 9.4 7v2.1A2.1 2.1 0 0 0 7.3 11h1.2v6H3.2v-5.8A6.3 6.3 0 0 1 9.5 5h1v4.1H8.5Zm12.3 0h-3.3A4.2 4.2 0 0 1 21.7 7v2.1a2.1 2.1 0 0 0-2.1 1.9h1.2v6h-5.3v-5.8A6.3 6.3 0 0 1 21.8 5h1v4.1h-2Z"/></svg></span><div><p class="daily-note-kicker">PARA HOY</p><blockquote>${esc(FRASE_INICIO.texto)}</blockquote><small>${esc(FRASE_INICIO.referencia)}</small></div><button class="daily-note-more" type="button" aria-label="Abrir motivación" onclick="go('motivacion')">›</button></aside>`}
+let FRASE_IDX=Math.floor(Math.random()*FRASES_INICIO.length);
+function fraseInicioHtml(){const f=FRASES_INICIO[FRASE_IDX];return `<aside class="daily-note" id="fraseBox" aria-label="Frase para hoy"><div class="daily-note-body"><p class="daily-note-kicker">PARA HOY</p><blockquote>${esc(f.texto)}</blockquote><small>${esc(f.referencia)}</small></div><button class="daily-note-more" type="button" aria-label="Mostrar otra frase" title="Otra frase" onclick="otraFrase()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5M20 20v-4h-4"/></svg></button></aside>`}
+function otraFrase(){let n;do{n=Math.floor(Math.random()*FRASES_INICIO.length)}while(n===FRASE_IDX&&FRASES_INICIO.length>1);FRASE_IDX=n;const box=document.getElementById('fraseBox');if(box)box.outerHTML=fraseInicioHtml()}
+// Va a Cuerpo y baja hasta la lista de hábitos (para tildarlos o crear uno nuevo)
+function irAHabitos(){go('fisico');setTimeout(()=>{const el=document.getElementById('habitos');if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},60)}
 // Trae los datos del tablero. Si no cambiaron respecto de lo que ya se ve, no vuelve a dibujar (evita el parpadeo).
 async function cargarInicio(){
   if(INICIO_CARGANDO||!AUTH)return;
@@ -45,48 +57,26 @@ function dashCard(titulo,sub,cuerpo,dest){return `<a class="dash-card dash-link"
 function hub(){
   if(INICIO===null)setTimeout(cargarInicio,0);
   const nombre=esc((AUTH?.user?.nombre||'').split(' ')[0]||''),hoy=today(),I=INICIO||INICIO_ULT,premium=!!AUTH?.settings?.recordatorios_premium,agendaActiva=premium||AUTH?.user?.rol==='admin',cargando='…';
-  const cab=`<div class="hub-greet"><h1>Hola, ${nombre}</h1><p class="hub-sub">Así venís hoy.</p></div><div class="gsearch"><input id="gq" value="${esc(BUSQ.q)}" placeholder="Buscar en tareas, notas e ideas…" autocomplete="off" onkeydown="if(event.key==='Enter')buscarGlobal(this.value)"><button onclick="buscarGlobal($('#gq').value)" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></div>`;
-  const tareaRapida=`<button class="home-task-cta" onclick="openForm('tareas')"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><b>Nueva tarea</b><small>Organizá tu día en un toque</small></button>`;
-  if(BUSQ.res)return `<section class="view on hub-view tiles-view">${cab}${buscarResultadosHtml()}</section>`;
-  const frase=fraseInicioHtml();
-
-  // ---- datos locales
   const fechaDe=x=>x.vencimiento?x.vencimiento.slice(0,10):x.fecha;
   const pend=DB.tareas.filter(x=>!x.hecha),deHoy=pend.filter(x=>fechaDe(x)===hoy),atras=pend.filter(x=>fechaDe(x)<hoy);
   const pesos=DB.pesos.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)),ultimo=pesos[pesos.length-1],objetivo=AUTH?.settings?.peso_objetivo_kg?Number(AUTH.settings.peso_objetivo_kg):null;
   const bal=calcularBalanceCalorico([]),tdee=bal?bal.tdee:0;
-  const dias7=ultimosDias(7),dias14=ultimosDias(14);
-  const habPct=dias7.map(ds=>{const due=DB.habitos.filter(h=>h.activo!==false&&h.activo!=='false'&&habitDue(h,ds));if(!due.length)return 0;return Math.round(due.filter(h=>DB.habitoLogs.some(l=>String(l.habito_id)===String(h.id)&&l.fecha===ds)).length/due.length*100)});
-  const habHoy=habPct[6];
+  const habs=DB.habitos.filter(h=>h.activo!==false&&h.activo!=='false'&&habitDue(h)),habHechos=habs.filter(h=>DB.habitoLogs.some(l=>String(l.habito_id)===String(h.id)&&l.fecha===hoy)).length;
 
-  // ---- indicadores
+  const cab=`<div class="hub-top"><div class="hub-greet"><h1>Hola, ${nombre}</h1><p class="hub-sub">Así venís hoy.</p></div><button class="home-task-cta" onclick="openForm('tareas')" aria-label="Crear una tarea nueva"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><b>Nueva tarea</b></button></div>`;
+
   const kTareas=agendaActiva?`<a class="kpi k-brown" ${kpiLink('recordatorios')}><small>Tareas para hoy</small><b>${deHoy.length}</b><span>${atras.length?atras.length+' atrasada'+(atras.length===1?'':'s'):'Nada atrasado'}</span></a>`:'';
-  let kcalSub='';if(I){if(!bal)kcalSub='Completá tus datos en Cuerpo para comparar';else if(!I.kcalHoy)kcalSub='Todavía no cargaste comidas hoy';else{const d=I.kcalHoy-tdee;kcalSub=d<-100?'Déficit de '+Math.abs(d)+' kcal':d>100?'Superávit de '+d+' kcal':'Mantenimiento'}}
-  const kCal=`<a class="kpi" ${kpiLink('nutricion')}><small>Calorías de hoy</small><b>${I?I.kcalHoy+(bal?' <i>de '+tdee+'</i>':''):cargando}</b><span>${kcalSub}</span></a>`;
+  let kcalSub='';if(I){if(!bal)kcalSub='Completá tus datos en Cuerpo';else if(!I.kcalHoy)kcalSub='Sin comidas hoy';else{const d=I.kcalHoy-tdee;kcalSub=d<-100?'Déficit de '+Math.abs(d)+' kcal':d>100?'Superávit de '+d+' kcal':'Mantenimiento'}}
+  const kCal=`<a class="kpi" ${kpiLink('nutricion')}><small>Calorías de hoy</small><b>${I?I.kcalHoy+(bal?' <i>/ '+tdee+'</i>':''):cargando}</b><span>${kcalSub}</span></a>`;
   const falta=ultimo&&objetivo?+(ultimo.kg-objetivo).toFixed(1):null;
-  const kPeso=`<a class="kpi" ${kpiLink('fisico')}><small>Peso actual</small><b>${ultimo?ultimo.kg+' kg':'Sin datos'}</b><span>${falta==null?'Definí tu objetivo en Cuerpo':falta>0?'Te faltan '+falta+' kg':'¡Objetivo alcanzado!'}</span></a>`;
+  const kPeso=`<a class="kpi" ${kpiLink('fisico')}><small>Peso actual</small><b>${ultimo?ultimo.kg+' kg':'Sin datos'}</b><span>${falta==null?'Definí tu objetivo':falta>0?'Faltan '+falta+' kg':'¡Objetivo logrado!'}</span></a>`;
 
-  // ---- graficos
-  let rubros='<div class="dash-vacio">Cargá tus gastos en Finanzas y acá vas a ver en qué se te va la plata.</div>';
-  if(I&&I.porCategoria.length){const mx=Math.max(...I.porCategoria.map(c=>c.total));rubros=I.porCategoria.map(c=>`<div class="rub"><div class="rub-t"><span>${esc(c.categoria)}</span><b>${money(c.total)}</b></div><div class="rub-b"><i style="width:${Math.max(4,Math.round(c.total/mx*100))}%"></i></div></div>`).join('')}
-  else if(!I)rubros='<div class="dash-vacio">Cargando…</div>';
-  const gMap=Object.fromEntries((I?I.gastoDias:[]).map(x=>[x.fecha,x.total]));
-  const gastos14=svgBarras(dias14.map(d=>gMap[d]||0),dias14.map(diaLetra),{aria:'Gastos de los últimos 14 días'});
-  const kMap=Object.fromEntries((I?I.kcalDias:[]).map(x=>[x.fecha,x.kcal]));
-  const cal7=svgBarras(dias7.map(d=>kMap[d]||0),dias7.map(diaLetra),{ref:tdee||0,aria:'Calorías de los últimos 7 días'});
-  const pts=pesos.filter(p=>p.fecha>=ymd(new Date(Date.now()-90*864e5))).map(p=>({f:p.fecha,v:Number(p.kg)}));
-  const hab7=svgBarras(habPct,dias7.map(diaLetra),{ref:0,aria:'Hábitos cumplidos en la semana'});
+  const btnHabitos=`<button class="hub-action" onclick="irAHabitos()"><span class="hub-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5 9.2 17 19 7"/></svg></span><span class="hub-action-txt"><b>Mis hábitos</b><small>${habs.length?habHechos+' de '+habs.length+' hechos hoy · tildalos o creá uno':'Creá tu primer hábito'}</small></span><i aria-hidden="true">›</i></button>`;
+  const btnArte=`<button class="hub-action" onclick="go('artistico')"><span class="hub-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span class="hub-action-txt"><b>Actividad artística</b><small>Tu plan musical de 8 semanas</small></span><i aria-hidden="true">›</i></button>`;
+  const btnEnergia=`<button class="hub-action" onclick="go('energia')"><span class="hub-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-7z"/></svg></span><span class="hub-action-txt"><b>Energía y plenitud</b><small>Sueño, movimiento y hábitos de vitalidad</small></span><i aria-hidden="true">›</i></button>`;
 
-  const lista=agendaActiva?`<div class="dash-card dash-wide"><h2>Para hacer hoy<a class="dash-more" ${kpiLink('recordatorios')}>Ir a la Agenda ›</a></h2><p class="sub">Tareas de hoy y las que quedaron atrasadas. Tildá las que ya hiciste.</p>${[...atras,...deHoy].slice(0,8).map(taskItem).join('')||'<div class="dash-vacio">No tenés nada pendiente para hoy.</div>'}${atras.length+deHoy.length>8?'<div class="sub" style="margin-top:8px">Hay más tareas en la Agenda.</div>':''}</div>`:'';
-
-  return `<section class="view on hub-view tiles-view">${cab}${tareaRapida}${frase}
+  return `<section class="view on hub-view hub-compact">${cab}${fraseInicioHtml()}
 <div class="dash-kpis">${kTareas}${kCal}${kPeso}</div>
-<div class="dash-charts">
-${dashCard('Energía y plenitud','Hábitos concretos para cuidar tu vitalidad, libido y salud sexual.','<div class="dash-vacio">Sueño · movimiento · glucosa · conexión</div>','energia')}
-${dashCard('Calorías de los últimos 7 días','Lo que comiste cada día. La línea marrón es lo que gasta tu cuerpo.',cal7,'nutricion')}
-${dashCard('Tu peso','Cómo viene tu peso en los últimos 3 meses.',svgLinea(pts,MARRON),'fisico')}
-${dashCard('Hábitos de la semana','Qué porcentaje de tus hábitos cumpliste cada día'+(habHoy?'. Hoy: '+habHoy+'%':'')+'.',hab7,'fisico')}
-${lista}
-</div>
+<div class="hub-actions">${btnHabitos}${btnArte}${btnEnergia}</div>
 </section>`;
 }
