@@ -48,26 +48,54 @@ export async function manejarGlucosa(action, p, user, sql) {
 
   // glucAnalizar: toma los últimos registros reales y pide a Gemini una lectura orientativa.
   if (!process.env.GEMINI_API_KEY) throw Error('La IA todavía no está conectada (falta la clave de Gemini en el servidor).');
-  const dias = Math.min(90, Math.max(3, Math.round(Number(p.dias)) || 14));
+  const dias = Math.min(30, Math.max(3, Math.round(Number(p.dias)) || 14));
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM glucemia_analisis WHERE usuario_id=${user.id} AND creado > now() - interval '24 hours'`;
   if (n >= MAX_ANALISIS_DIA) throw Error('Llegaste al máximo de ' + MAX_ANALISIS_DIA + ' análisis por día. Probá mañana.');
-  const filas = await sql`SELECT fecha::text, to_char(hora,'HH24:MI') AS hora, valor_mgdl, momento, sensacion, sintomas, nota FROM glucemias WHERE usuario_id=${user.id} AND fecha >= (current_date - ${dias}::int) ORDER BY fecha, hora LIMIT 300`;
+  const desde = new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10);
+  const filas = await sql`SELECT fecha::text, to_char(hora,'HH24:MI') AS hora, valor_mgdl, momento, sensacion, sintomas, nota FROM glucemias WHERE usuario_id=${user.id} AND fecha >= ${desde} ORDER BY fecha, hora LIMIT 300`;
   if (filas.length < 3) throw Error('Cargá al menos 3 mediciones para poder analizarlas.');
-  const [perfil] = await sql`SELECT condiciones, edad, sexo FROM configuracion_usuario WHERE usuario_id=${user.id}`;
-  const datos = filas.map(r => `${r.fecha} ${r.hora} | ${r.valor_mgdl} mg/dL | ${r.momento} | sensación: ${r.sensacion || '-'} | síntomas: ${(r.sintomas || []).join(', ') || '-'} | nota: ${r.nota || '-'}`).join('\n');
-  const prompt = `Sos un asistente de seguimiento de salud para una app personal. Analizá estas mediciones de glucemia capilar (Accu-Chek) junto con lo que la persona dijo sentir. Respondé en español rioplatense, claro y breve (máximo 300 palabras).
+  const [perfil] = await sql`SELECT condiciones, edad, sexo, altura_cm::float8 AS altura_cm, peso_objetivo_kg::float8 AS objetivo FROM configuracion_usuario WHERE usuario_id=${user.id}`;
+  const [pesos, comidas, sesiones, entrenos, diario, habs, logs] = await Promise.all([
+    sql`SELECT fecha::text, kg::float8 AS kg, nota FROM pesos WHERE usuario_id=${user.id} AND fecha >= ${desde} ORDER BY fecha`,
+    sql`SELECT fecha::text, tipo, alimentos, calorias, proteinas, carbohidratos, grasas, nota FROM comidas WHERE usuario_id=${user.id} AND fecha >= ${desde} ORDER BY fecha, creado LIMIT 400`,
+    sql`SELECT inicio::date::text AS fecha, nombre, EXTRACT(EPOCH FROM (fin-inicio))/60 AS min FROM sesiones WHERE usuario_id=${user.id} AND inicio::date >= ${desde} ORDER BY inicio`,
+    sql`SELECT fecha::text, tipo, duracion_min, nota FROM entrenamientos WHERE usuario_id=${user.id} AND fecha >= ${desde} ORDER BY fecha`,
+    sql`SELECT fecha::text, texto FROM diario WHERE usuario_id=${user.id} AND fecha >= ${desde} ORDER BY fecha`,
+    sql`SELECT id::text, nombre FROM habitos WHERE usuario_id=${user.id} AND activo IS NOT FALSE`,
+    sql`SELECT l.habito_id::text, l.fecha::text FROM habito_logs l JOIN habitos h ON h.id=l.habito_id WHERE h.usuario_id=${user.id} AND l.fecha >= ${desde}`
+  ]);
+  const por = {};
+  const dia = f => (por[f] = por[f] || { g: [], p: [], c: [], e: [], d: [], h: [] });
+  filas.forEach(r => dia(r.fecha).g.push(`${r.hora} ${r.valor_mgdl} mg/dL (${r.momento}); sensación: ${r.sensacion || '-'}; síntomas: ${(r.sintomas || []).join(', ') || '-'}; nota: ${r.nota || '-'}`));
+  pesos.forEach(r => dia(r.fecha).p.push(r.kg + ' kg' + (r.nota ? ' (' + r.nota + ')' : '')));
+  comidas.forEach(r => dia(r.fecha).c.push(`${r.tipo || 'comida'}: ${r.alimentos || '?'}${r.calorias != null ? ' · ' + r.calorias + ' kcal' : ''}${r.carbohidratos != null ? ' · HC ' + r.carbohidratos + ' g' : ''}`));
+  sesiones.forEach(r => dia(r.fecha).e.push(`gym ${r.nombre}${r.min ? ' ' + Math.round(r.min) + ' min' : ''}`));
+  entrenos.forEach(r => dia(r.fecha).e.push(`${r.tipo}${r.duracion_min ? ' ' + r.duracion_min + ' min' : ''}`));
+  diario.forEach(r => dia(r.fecha).d.push(String(r.texto || '').slice(0, 300)));
+  const nombreHab = Object.fromEntries(habs.map(h => [h.id, h.nombre]));
+  logs.forEach(r => nombreHab[r.habito_id] && dia(r.fecha).h.push(nombreHab[r.habito_id]));
+  const lineas = [];
+  for (let i = dias; i >= 0; i--) {
+    const f = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10);
+    const x = por[f] || { g: [], p: [], c: [], e: [], d: [], h: [] };
+    lineas.push(`# ${f}\n- Glucosa: ${x.g.length ? x.g.join(' | ') : 'SIN MEDICIÓN'}\n- Comidas anotadas: ${x.c.length ? x.c.join(' | ') : 'NINGUNA ANOTADA'}\n- Peso: ${x.p.join(', ') || 'no anotó'}\n- Movimiento: ${x.e.join(', ') || 'no anotó'}\n- Hábitos tildados: ${x.h.join(', ') || 'ninguno'} (de ${habs.length} activos)\n- Diario: ${x.d.join(' / ') || 'sin nota'}`);
+  }
+  const datos = lineas.join('\n');
+  const prompt = `Sos el asistente de una app personal que es el "fiel reflejo" de la vida diaria de una persona (salud, comida, cuerpo, hábitos). Analizá TODO el conjunto de los últimos ${dias} días: glucemia capilar (Accu-Chek), lo que dijo sentir, comidas, peso, movimiento/entrenamiento, hábitos y diario. Respondé en español rioplatense, claro y concreto (máximo 400 palabras).
 
-Contexto declarado por la persona: ${perfil?.condiciones ? perfil.condiciones : 'no indicó condiciones'}${perfil?.edad ? ', ' + perfil.edad + ' años' : ''}.
+Perfil declarado: ${perfil?.condiciones ? perfil.condiciones : 'sin condiciones indicadas'}${perfil?.edad ? ', ' + perfil.edad + ' años' : ''}${perfil?.altura_cm ? ', ' + perfil.altura_cm + ' cm' : ''}${perfil?.objetivo ? ', objetivo de peso ' + perfil.objetivo + ' kg' : ''}.
 
-Mediciones (fecha hora | valor | momento | sensación | síntomas | nota):
+Registro día por día ("SIN MEDICIÓN" y "NINGUNA ANOTADA" significan que la persona no anotó, NO que no haya comido ni medido):
 ${datos}
 
 Reglas fundamentales:
 - Es solo orientación para conversar con su médico/a. NO diagnostiques, NO indiques ni ajustes dosis de insulina u otros medicamentos, NO recomiendes suspender tratamientos.
-- Basate únicamente en los datos de arriba; si faltan datos, decilo. No inventes valores.
-- Marcá con claridad si hay valores por debajo de 70 mg/dL o por encima de 250 mg/dL, y si hay síntomas que acompañen.
+- Basate únicamente en los datos de arriba. No inventes valores ni causas: hablá de posibles relaciones ("coincide con", "podría estar relacionado") y aclará cuando hay pocos datos.
+- Relacioná: glucosa con lo comido antes (si está anotado), con el movimiento, el peso y cómo dijo sentirse. Señalá patrones (por ejemplo ayunas altas, bajones tras entrenar, picos tras ciertas comidas).
+- Marcá con claridad valores menores a 70 o mayores a 250 mg/dL y los síntomas que los acompañaron.
 - Si hay un valor menor a 54 o mayor a 400, o síntomas de alarma (confusión, desmayo, vómitos persistentes, dificultad para respirar), indicá buscar atención médica de urgencia ahora.
-- Usá estas secciones con estos títulos: "Lo que se ve", "Cómo se relaciona con lo que sentís", "Para conversar con tu médico/a", "Un paso simple para hoy".
+- Decí con amabilidad qué días o momentos faltó anotar (mediciones, comidas) porque eso limita el análisis, sin retar.
+- Usá estas secciones con estos títulos: "Lo que se ve", "Cómo se conecta todo", "Lo que faltó anotar", "Para conversar con tu médico/a", "Un paso simple para hoy".
 - Cerrá con una línea aclarando que no reemplaza la consulta médica.`;
   const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
     method: 'POST',
