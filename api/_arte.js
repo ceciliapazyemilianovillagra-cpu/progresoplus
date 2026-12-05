@@ -1,6 +1,8 @@
 // Actividad artística (Impulso Musical). Una tabla flexible: arte_registros(tipo, datos jsonb).
 // Solo para administradores. Las acciones las llama _extra.js desde su "default:".
 
+import { manejarGlucosa } from './_glucosa.js';
+
 const TIPOS = ['config', 'tarea', 'contenido', 'contacto', 'oferta', 'presupuesto', 'movimiento', 'revision'];
 const MAX_LOTE = 250;
 const MAX_JSON = 24000;
@@ -15,7 +17,7 @@ const tipoOk = t => { t = String(t || ''); if (!TIPOS.includes(t)) throw Error('
 const fila = r => ({ ...r.datos, id: r.id, tipo: r.tipo, creado: r.creado, actualizado: r.actualizado });
 
 export async function manejarArte(action, p, user, sql) {
-  if (!['arteListar', 'arteGuardar', 'arteGuardarLote', 'arteBorrar'].includes(action)) return { handled: false };
+  if (!['arteListar', 'arteGuardar', 'arteGuardarLote', 'arteBorrar'].includes(action)) return await manejarGlucosa(action, p, user, sql);
   const [cuenta] = await sql`SELECT rol FROM usuarios WHERE id=${user.id}`;
   if (!cuenta || cuenta.rol !== 'admin') throw Error('Este módulo es solo para el administrador');
 
