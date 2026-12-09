@@ -455,7 +455,7 @@ h1,h2,h3,.big,.kpi b,.fin-tile b,.module-head h1,.hub-greet h1{font-family:var(-
 .agenda-cols{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .agenda-mes,.agenda-dia{background:#fffdfa;border-radius:24px;box-shadow:var(--shadow);padding:16px}
 .agenda-mes .cal-grid{gap:3px}.agenda-mes .cal-cell{aspect-ratio:auto;min-height:40px;border-radius:12px}
-.agenda-dia .agenda-title{display:flex;align-items:center;justify-content:space-between;font-family:var(--serif);font-size:19px;text-transform:capitalize;margin:0 0 6px}
+.agenda-dia .agenda-title{display:flex;align-items:center;justify-content:space-between;font-family:var(--serif);font-size:19px;margin:0 0 6px}.agenda-dia .agenda-title span::first-letter{text-transform:uppercase}
 .agenda-dia .agenda-title .link{font-family:'Manrope',system-ui,sans-serif;font-size:13px;text-transform:none}
 @media(min-width:900px){.agenda-cols{grid-template-columns:minmax(300px,420px) minmax(0,1fr);align-items:start}.agenda-mes .cal-cell{min-height:48px}}
 .agenda-week,.wk-strip{display:none!important}.agenda-month{display:block!important}
@@ -588,3 +588,8 @@ body.tm-abierto{overflow:hidden}
 .gl-an{margin-top:12px;padding:14px 16px;border-radius:18px;background:#fffdfa;border:1px solid #e3ddd3}
 .gl-an-h{font-weight:800;margin-bottom:6px}.gl-an-t{white-space:pre-wrap;line-height:1.55;font-size:14px}
 .gl-aviso{margin-top:12px;font-size:12px}
+
+/* Google Calendar (solo lectura) */
+.cal-cell .dot.gcal{background:#2a5a41}
+.gcal-tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.04em;padding:2px 7px;border-radius:99px;background:#f1eadc;color:#193b2a;margin-right:4px;vertical-align:middle}
+.gcal-pasos{margin:4px 0 12px;padding-left:20px;line-height:1.5}

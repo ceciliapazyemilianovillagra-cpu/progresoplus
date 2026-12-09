@@ -1,6 +1,7 @@
 // Glucemia (Accu-Chek) + cómo me siento, con análisis orientativo de IA (Gemini).
 // Las acciones las llama _arte.js desde su "default". La clave GEMINI_API_KEY es un secreto del Worker.
 import { logAiEvent } from './ai-events.js';
+import { manejarGcal } from './_gcal.js';
 
 const ACCIONES = ['glucListar', 'glucGuardar', 'glucBorrar', 'glucAnalizar', 'glucAnalisisListar'];
 const MOMENTOS = ['ayunas', 'antes_comer', 'despues_comer', 'antes_dormir', 'madrugada', 'otro'];
@@ -13,7 +14,7 @@ const hora = v => { const s = String(v || '').slice(0, 5); if (!/^([01]\d|2[0-3]
 const COLS = 'id::text, fecha::text, to_char(hora,\'HH24:MI\') AS hora, valor_mgdl, momento, sensacion, sintomas, nota, creado::text';
 
 export async function manejarGlucosa(action, p, user, sql) {
-  if (!ACCIONES.includes(action)) return { handled: false };
+  if (!ACCIONES.includes(action)) return await manejarGcal(action, p, user, sql);
 
   if (action === 'glucListar') {
     return { handled: true, data: await sql`SELECT ${sql.unsafe(COLS)} FROM glucemias WHERE usuario_id=${user.id} ORDER BY fecha DESC, hora DESC LIMIT 400` };
