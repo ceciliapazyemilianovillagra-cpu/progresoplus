@@ -68,17 +68,26 @@ function hub(){
 <button class="hub-big" onclick="abrirPesoRapido()"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14l2 14H3z"/><path d="M9 11a3 3 0 0 1 6 0"/><path d="m12 11 2-2"/></svg></i><b>Peso</b><small>${subPe}</small></button>
 <button class="hub-small" onclick="abrirLecturaMisa()"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19V5.5"/></svg></i><b>Lecturas del día</b></button>
 <button class="hub-small" onclick="repAbrir()"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="M9 14h6M9 17h4"/></svg></i><b>Reporte PDF</b></button>
-</div></section>`;
+</div>${tareasHoyHtml()}</section>`;
 }
-// Peso rápido: solo kilos y fecha
+function tareasHoyHtml(){
+  const hoy=today(),dia=x=>x.vencimiento?x.vencimiento.slice(0,10):x.fecha;
+  const L=DB.tareas.filter(x=>dia(x)===hoy||(!x.hecha&&dia(x)<hoy)).sort((a,b)=>(a.hecha-b.hecha)||String(a.vencimiento||a.fecha).localeCompare(String(b.vencimiento||b.fecha)));
+  return `<div class="hub-tareas"><div class="hub-tareas-head"><h2>Tareas de hoy</h2><button class="hub-add" onclick="openForm('tareas')">+ Agregar tarea</button></div>${L.length?L.map(taskItem).join(''):'<div class="empty">No tenés tareas para hoy.</div>'}</div>`;
+}
+// Peso con "carretel": un rodillo para los kilos y otro para los decimales
+function rodillo(id,desde,hasta,sel,fmtv){let o='';for(let v=desde;v<=hasta;v++)o+=`<div class="rod-it" data-v="${v}">${fmtv?fmtv(v):v}</div>`;return `<div class="rod" id="${id}" data-sel="${sel}">${o}</div>`}
+function rodilloValor(id){const e=document.getElementById(id);return Math.round(e.scrollTop/44)+Number(e.firstElementChild.dataset.v)}
+function rodilloIr(id,v){const e=document.getElementById(id);e.scrollTop=(v-Number(e.firstElementChild.dataset.v))*44}
 function abrirPesoRapido(){
+  const ult=DB.pesos.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)).pop();
+  const base=ult?Math.round(Number(ult.kg)*10):700,ent=Math.floor(base/10),dec=base%10;
   const d=$('#modal');
-  d.innerHTML=`<form method="dialog" onsubmit="return false"><h2>Registrar peso</h2><label class="form-field">Peso (kg)<input id="pqK" type="number" inputmode="decimal" step="0.1" min="20" max="400" placeholder="Ej. 72,5" autofocus></label><label class="form-field">Fecha<input id="pqF" type="date" value="${today()}" max="${today()}"></label><div class="actions"><button type="button" class="cancel" onclick="$('#modal').close()">Cancelar</button><button type="button" class="save" onclick="guardarPesoRapido()">Guardar</button></div></form>`;
-  d.showModal();setTimeout(()=>{const e=document.getElementById('pqK');if(e)e.focus()},60);
+  d.innerHTML=`<form method="dialog" onsubmit="return false"><h2>Registrar peso</h2><p class="sub" style="margin:0 0 6px">Deslizá cada rueda hasta tu peso.</p><div class="rod-wrap"><div class="rod-band"></div>${rodillo('rodK',30,250,ent)}<span class="rod-sep">,</span>${rodillo('rodD',0,9,dec)}<span class="rod-un">kg</span></div><label class="form-field">Fecha<input id="pqF" type="date" value="${today()}" max="${today()}"></label><div class="actions"><button type="button" class="cancel" onclick="$('#modal').close()">Cancelar</button><button type="button" class="save" onclick="guardarPesoRapido()">Guardar</button></div></form>`;
+  d.showModal();setTimeout(()=>{rodilloIr('rodK',ent);rodilloIr('rodD',dec)},30);
 }
 async function guardarPesoRapido(){
-  const kg=Number(String($('#pqK').value).replace(',','.'));
-  if(!(kg>=20&&kg<=400))return say('Escribí tu peso en kilos (entre 20 y 400)');
+  const kg=rodilloValor('rodK')+rodilloValor('rodD')/10;
   const f=$('#pqF').value||today();$('#modal').close();
-  await act('addPeso',{kg,fecha:f,nota:''},'Peso guardado');
+  await act('addPeso',{kg,fecha:f,nota:''},'Peso guardado: '+String(kg).replace('.',',')+' kg');
 }

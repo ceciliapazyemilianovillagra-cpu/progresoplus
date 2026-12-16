@@ -29,14 +29,14 @@ async function gcalConectarInicio(){
 }
 function gcalPanelHtml(){
   if(GCAL.conectado===null){setTimeout(gcalEstadoCargar,0);return '<p class="sub">Cargando…</p>'}
-  if(GCAL.conectado)return `<p class="sub">Conectado${GCAL.cuenta?' con <b>'+esc(GCAL.cuenta)+'</b>':''}. Cada tarea que crees se guarda también en tu Google Calendar, y ves tus eventos de Google en el calendario y en cada día.</p>${GCAL.error?`<p class="sub" style="color:#b3261e">${esc(GCAL.error)}</p>`:''}<div class="actions" style="margin-top:8px"><button type="button" class="cancel" onclick="gcalQuitar()">Desconectar</button><button type="button" class="cancel" onclick="gcalConectarInicio()">Reconectar</button><button type="button" class="save" onclick="gcalCargarMes(true)">${GCAL.cargando?'Actualizando…':'Actualizar ahora'}</button></div>`;
-  return `<p class="sub">Conectá tu cuenta de Google para que cada tarea se guarde en tu calendario y veas tus eventos acá. Google te va a pedir permiso para ver y crear eventos.</p>${GCAL.error?`<p class="sub" style="color:#b3261e">${esc(GCAL.error)}</p>`:''}<div class="actions"><button type="button" class="save" onclick="gcalConectarInicio()">Conectar con Google</button></div><p class="sub">Si Google te pide volver a entrar (pasa cada 7 días mientras la app está en modo prueba), tocá este botón.</p>`;
+  if(GCAL.conectado)return `<p class="sub">Conectado${GCAL.cuenta?' con <b>'+esc(GCAL.cuenta)+'</b>':''}. Las tareas que crees se copian también a tu Google Calendar, y ves tus eventos de Google en el calendario. Es opcional: si lo desconectás, todo sigue funcionando acá.</p>${GCAL.error?`<p class="sub" style="color:#b3261e">${esc(GCAL.error)}</p>`:''}<div class="actions" style="margin-top:8px"><button type="button" class="cancel" onclick="gcalQuitar()">Desconectar</button><button type="button" class="cancel" onclick="gcalConectarInicio()">Reconectar</button><button type="button" class="save" onclick="gcalCargarMes(true)">${GCAL.cargando?'Actualizando…':'Actualizar ahora'}</button></div>`;
+  return `<p class="sub">Es opcional. Si lo conectás, tus tareas se copian a tu Google Calendar (por ejemplo para verlas en el celular) y ves tus eventos de Google acá. Google te va a pedir permiso para ver y crear eventos.</p>${GCAL.error?`<p class="sub" style="color:#b3261e">${esc(GCAL.error)}</p>`:''}<div class="actions"><button type="button" class="save" onclick="gcalConectarInicio()">Conectar con Google</button></div><p class="sub">Si Google te pide volver a entrar (pasa cada 7 días mientras la app está en modo prueba), tocá este botón.</p>`;
 }
 // Aviso dentro del formulario de tarea
 function tareaGoogleNota(){
   if(GCAL.conectado)return `<div class="gc-note"><span>Se guarda en tu Google Calendar${GCAL.cuenta?' ('+esc(GCAL.cuenta)+')':''}</span></div>`;
-  if(GCAL.conectado===null){setTimeout(gcalEstadoCargar,0);return '<div class="gc-note"><span>Revisando Google Calendar…</span></div>'}
-  return `<div class="gc-note off"><span>Google Calendar no está conectado: esta tarea no va a aparecer allá.</span><button type="button" class="link" onclick="$('#modal').close();gcalConectarInicio()">Conectar</button></div>`;
+  if(GCAL.conectado===null){setTimeout(gcalEstadoCargar,0);return ''}
+  return '';
 }
 async function gcalQuitar(){
   if(!confirm('¿Desconectar Google Calendar? Las tareas nuevas dejarán de guardarse allá.'))return;
@@ -49,7 +49,7 @@ async function gcalQuitar(){
   const m=location.hash.match(/^#gcal=(\w+)/);if(!m)return;
   history.replaceState(null,'',location.pathname+location.search);
   let n=0;const t=setInterval(()=>{
-    if(typeof AUTH!=='undefined'&&AUTH&&AUTH.user){clearInterval(t);GCAL.conectado=null;view='recordatorios';render();gcalEstadoCargar();say(m[1]==='ok'?'Google Calendar conectado':m[1]==='cancelado'?'Cancelaste la conexión con Google':'No se pudo conectar con Google. Probá de nuevo')}
+    if(typeof AUTH!=='undefined'&&AUTH&&AUTH.user){clearInterval(t);GCAL.conectado=null;view='config';render();gcalEstadoCargar();say(m[1]==='ok'?'Google Calendar conectado':m[1]==='cancelado'?'Cancelaste la conexión con Google':'No se pudo conectar con Google. Probá de nuevo')}
     else if(++n>50)clearInterval(t);
   },300);
 })();
