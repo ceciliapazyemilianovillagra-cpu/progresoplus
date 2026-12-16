@@ -43,6 +43,7 @@ function securityHeaders(response){
 }
 
 function assetRequest(request,url){
+  if(url.pathname==='/calendario'||url.pathname==='/calendario/'){const r=new URL(request.url);r.pathname='/';return new Request(r,request)}
   if(url.pathname==='/'||url.pathname.includes('.'))return request;
   const html=new URL(request.url);
   html.pathname=`${url.pathname}.html`;
