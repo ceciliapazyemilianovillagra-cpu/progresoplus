@@ -4,6 +4,7 @@ import mercadopago from '../api/mercadopago.js';
 import analyzeFood from '../api/analyze-food.js';
 import analyzeWellbeing from '../api/analyze-wellbeing.js';
 import gcalCallback from '../api/gcal-callback.js';
+import postgres from 'postgres';
 
 const handlers={
   '/api/data':data,
@@ -49,6 +50,12 @@ function assetRequest(request,url){
 }
 
 export default {
+  // Una vez por dia consulta la base para que Supabase no pause el proyecto por inactividad.
+  async scheduled(_event,env){
+    if(!env.HYPERDRIVE?.connectionString)return;
+    const sql=postgres(env.HYPERDRIVE.connectionString,{prepare:true,max:1,idle_timeout:5});
+    try{await sql`select count(*) from usuarios`}catch(e){console.error('[keepalive]',e)}finally{await sql.end({timeout:2}).catch(()=>{})}
+  },
   async fetch(request,env){
     const url=new URL(request.url);
     if(env.PASSWORD_PEPPER)process.env.PASSWORD_PEPPER=env.PASSWORD_PEPPER;
