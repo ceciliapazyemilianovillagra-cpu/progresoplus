@@ -3,13 +3,15 @@ import captura from '../api/captura.js';
 import mercadopago from '../api/mercadopago.js';
 import analyzeFood from '../api/analyze-food.js';
 import analyzeWellbeing from '../api/analyze-wellbeing.js';
+import gcalCallback from '../api/gcal-callback.js';
 
 const handlers={
   '/api/data':data,
   '/api/captura':captura,
   '/api/mercadopago':mercadopago,
   '/api/analyze-food':analyzeFood,
-  '/api/analyze-wellbeing':analyzeWellbeing
+  '/api/analyze-wellbeing':analyzeWellbeing,
+  '/api/gcal-callback':gcalCallback
 };
 
 function nodeRequest(request,url,body){

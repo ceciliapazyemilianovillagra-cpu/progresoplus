@@ -1,155 +1,117 @@
-// Google Calendar por enlace iCal secreto (solo lectura). El enlace se guarda por usuario y nunca se devuelve al navegador.
-const ACCIONES = ['gcalEstado', 'gcalGuardar', 'gcalQuitar', 'gcalEventos'];
-const URL_OK = /^https:\/\/calendar\.google\.com\/calendar\/ical\/[^\s?#]+\/basic\.ics$/;
-const MAX_BYTES = 6 * 1024 * 1024;
+// Google Calendar por OAuth (lectura y escritura). El ID de cliente es público; GOOGLE_CLIENT_SECRET es un secreto del Worker.
+// El refresh token se guarda cifrado (AES-256-GCM) y nunca vuelve al navegador.
+import { createHmac, createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
-// --- zonas horarias (sin librerías): convierte hora "de pared" en una zona a UTC y de UTC a la zona del usuario
-function offsetMs(tz, ms) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
-  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
-}
-function paredAUtc(y, mo, d, h, mi, tz) {
-  const guess = Date.UTC(y, mo - 1, d, h, mi, 0);
-  let t = guess - offsetMs(tz, guess);
-  t = guess - offsetMs(tz, t);
-  return t;
-}
-function aLocal(ms, tz) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
-  return { fecha: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}` };
-}
-const tzValida = tz => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
+const CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '767789571638-3vatd657klhptmsqbcsulkk5oqh14553.apps.googleusercontent.com';
+const REDIRECT = () => process.env.GCAL_REDIRECT || 'https://progresoplus.ceciliapazyemilianovillagra.workers.dev/api/gcal-callback';
+const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+const TZ_DEF = 'America/Argentina/Buenos_Aires';
+const ACCIONES = ['gcalEstado', 'gcalAuthUrl', 'gcalQuitar', 'gcalEventos'];
 
-// --- lector de ICS
-function lineas(txt) {
-  const out = [];
-  for (const l of txt.replace(/\r/g, '').split('\n')) { if (/^[ \t]/.test(l) && out.length) out[out.length - 1] += l.slice(1); else out.push(l); }
-  return out;
+const secreto = () => process.env.SESSION_SECRET || process.env.DATABASE_URL;
+const clave = () => createHash('sha256').update('gcal|' + secreto()).digest();
+const cifrar = txt => { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', clave(), iv); const e = Buffer.concat([c.update(txt, 'utf8'), c.final()]); return [iv, c.getAuthTag(), e].map(b => b.toString('base64url')).join('.'); };
+const descifrar = s => { const [iv, tag, e] = String(s).split('.').map(x => Buffer.from(x, 'base64url')); const d = createDecipheriv('aes-256-gcm', clave(), iv); d.setAuthTag(tag); return Buffer.concat([d.update(e), d.final()]).toString('utf8'); };
+export const firmarEstado = userId => { const p = Buffer.from(JSON.stringify({ u: userId, t: Date.now(), n: randomBytes(6).toString('hex') })).toString('base64url'); return p + '.' + createHmac('sha256', secreto()).update('state|' + p).digest('base64url'); };
+export const leerEstado = s => { const [p, f] = String(s || '').split('.'); if (!p || !f || createHmac('sha256', secreto()).update('state|' + p).digest('base64url') !== f) return null; const o = JSON.parse(Buffer.from(p, 'base64url').toString()); return Date.now() - o.t < 15 * 60 * 1000 ? o : null; };
+
+async function tokenPost(params) {
+  if (!process.env.GOOGLE_CLIENT_SECRET) throw Error('Falta la clave de Google en el servidor (GOOGLE_CLIENT_SECRET).');
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET, ...params }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(Error(j.error_description || j.error || 'Google rechazó la conexión'), { codigo: j.error });
+  return j;
 }
-const desescapar = s => String(s || '').replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
-function fechaIcs(valor, params, tzUsuario) {
-  const v = String(valor || '').trim();
-  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(v);
-  if (!m) return null;
-  if (m[4] === undefined) return { dia: true, fecha: `${m[1]}-${m[2]}-${m[3]}`, hora: '', ms: Date.UTC(+m[1], +m[2] - 1, +m[3]) };
-  let ms;
-  if (m[7]) ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
-  else { const tz = (params.TZID && tzValida(params.TZID)) ? params.TZID : tzUsuario; ms = paredAUtc(+m[1], +m[2], +m[3], +m[4], +m[5], tz); }
-  const l = aLocal(ms, tzUsuario);
-  return { dia: false, fecha: l.fecha, hora: l.hora, ms };
+// Se llama desde api/gcal-callback.js con el "code" que devuelve Google
+export async function completarConexion(code, userId, sql) {
+  const t = await tokenPost({ code, grant_type: 'authorization_code', redirect_uri: REDIRECT() });
+  if (!t.refresh_token) throw Error('Google no entregó permiso permanente. Volvé a conectar y aceptá todos los permisos.');
+  let email = null;
+  try { const u = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary', { headers: { Authorization: 'Bearer ' + t.access_token } }).then(r => r.json()); email = u.id || null; } catch { /* opcional */ }
+  await sql`UPDATE configuracion_usuario SET gcal_refresh_token=${cifrar(t.refresh_token)}, gcal_email=${email}, actualizado=now() WHERE usuario_id=${userId}`;
 }
-function parsear(txt, tzUsuario) {
-  const evs = [];
-  let cur = null;
-  for (const raw of lineas(txt)) {
-    if (raw === 'BEGIN:VEVENT') { cur = { ex: [] }; continue; }
-    if (raw === 'END:VEVENT') { if (cur && cur.ini) evs.push(cur); cur = null; continue; }
-    if (!cur) continue;
-    const i = raw.indexOf(':'); if (i < 0) continue;
-    const [nombre, ...ps] = raw.slice(0, i).split(';');
-    const params = Object.fromEntries(ps.map(x => x.split('=')).map(([k, v]) => [k, (v || '').replace(/"/g, '')]));
-    const val = raw.slice(i + 1);
-    switch (nombre) {
-      case 'UID': cur.uid = val; break;
-      case 'SUMMARY': cur.titulo = desescapar(val); break;
-      case 'LOCATION': cur.lugar = desescapar(val); break;
-      case 'STATUS': cur.estado = val; break;
-      case 'DTSTART': cur.ini = fechaIcs(val, params, tzUsuario); break;
-      case 'DTEND': cur.fin = fechaIcs(val, params, tzUsuario); break;
-      case 'RRULE': cur.rrule = Object.fromEntries(val.split(';').map(x => x.split('='))); break;
-      case 'EXDATE': val.split(',').forEach(v => { const f = fechaIcs(v, params, tzUsuario); if (f) cur.ex.push(f.ms); }); break;
-      case 'RECURRENCE-ID': cur.recId = fechaIcs(val, params, tzUsuario); break;
-    }
+
+async function accesoPara(userId, sql) {
+  const [c] = await sql`SELECT gcal_refresh_token FROM configuracion_usuario WHERE usuario_id=${userId}`;
+  if (!c || !c.gcal_refresh_token) return null;
+  try { return (await tokenPost({ grant_type: 'refresh_token', refresh_token: descifrar(c.gcal_refresh_token) })).access_token; }
+  catch (e) {
+    if (e.codigo === 'invalid_grant') await sql`UPDATE configuracion_usuario SET gcal_refresh_token=NULL, gcal_email=NULL WHERE usuario_id=${userId}`;
+    throw Error(e.codigo === 'invalid_grant' ? 'Google pidió reconectar tu calendario.' : e.message);
   }
-  return evs;
 }
-const DOW = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-// Repeticiones dentro de la ventana [desdeMs, hastaMs]
-function expandir(e, desdeMs, hastaMs, tz) {
-  const dur = e.fin ? Math.max(0, e.fin.ms - e.ini.ms) : (e.ini.dia ? 864e5 : 0);
-  const inst = ms => ({ ms, fin: ms + dur });
-  const r = e.rrule;
-  if (!r) return (e.ini.ms + dur >= desdeMs && e.ini.ms <= hastaMs) ? [inst(e.ini.ms)] : [];
-  const out = [], inter = Math.max(1, parseInt(r.INTERVAL, 10) || 1), cuenta = parseInt(r.COUNT, 10) || 0;
-  let hasta = r.UNTIL ? (fechaIcs(r.UNTIL, {}, tz) || {}).ms : Infinity;
-  if (r.UNTIL && r.UNTIL.length === 8) hasta = (hasta || 0) + 864e5 - 1;
-  const base = new Date(e.ini.ms), pasoDia = 864e5;
-  let n = 0;
-  const empuja = ms => { if (ms > hasta || (cuenta && n >= cuenta)) return false; n++; if (ms + dur >= desdeMs && ms <= hastaMs && !e.ex.includes(ms)) out.push(inst(ms)); return ms <= hastaMs; };
-  const dias = (r.BYDAY ? r.BYDAY.split(',').map(x => DOW.indexOf(x.slice(-2))).filter(x => x >= 0) : []);
-  for (let k = 0; k < 5000; k++) {
-    if (r.FREQ === 'DAILY') { if (!empuja(e.ini.ms + k * inter * pasoDia)) break; }
-    else if (r.FREQ === 'WEEKLY') {
-      const lista = dias.length ? dias : [base.getUTCDay()];
-      const lun = e.ini.ms + (k * inter * 7 - ((base.getUTCDay() + 6) % 7)) * pasoDia;
-      let seguir = true;
-      for (const d of [...lista].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))) {
-        const ms = lun + ((d + 6) % 7) * pasoDia;
-        if (ms < e.ini.ms) continue;
-        if (!empuja(ms)) { seguir = false; break; }
-      }
-      if (!seguir) break;
-    }
-    else if (r.FREQ === 'MONTHLY') { const d = new Date(e.ini.ms); d.setUTCMonth(d.getUTCMonth() + k * inter); if (d.getUTCDate() !== base.getUTCDate()) continue; if (!empuja(d.getTime())) break; }
-    else if (r.FREQ === 'YEARLY') { const d = new Date(e.ini.ms); d.setUTCFullYear(d.getUTCFullYear() + k * inter); if (!empuja(d.getTime())) break; }
-    else { return (e.ini.ms <= hastaMs && e.ini.ms + dur >= desdeMs) ? [inst(e.ini.ms)] : []; }
-  }
-  return out;
-}
+const api = (tk, ruta, opt = {}) => fetch('https://www.googleapis.com/calendar/v3/calendars/primary' + ruta, { ...opt, headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' } });
 
-async function leerIcs(url) {
-  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 12000);
+const mas = (local, min) => { const d = new Date(local + 'Z'); d.setUTCMinutes(d.getUTCMinutes() + min); return d.toISOString().slice(0, 19); };
+function cuerpoEvento(t, tz) {
+  const ev = { summary: t.texto, description: [t.detalle, 'Creado desde Progreso+'].filter(Boolean).join('\n'), extendedProperties: { private: { progresoTarea: String(t.id) } } };
+  if (t.vencimiento) { const ini = String(t.vencimiento).slice(0, 19); ev.start = { dateTime: ini, timeZone: tz }; ev.end = { dateTime: mas(ini, 30), timeZone: tz }; }
+  else { const f = String(t.fecha).slice(0, 10); ev.start = { date: f }; ev.end = { date: new Date(Date.parse(f + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10) }; }
+  return ev;
+}
+// Sincroniza una tarea con Google. Devuelve 'ok' | 'sin_conexion' | 'error'. Nunca rompe el guardado de la tarea.
+export async function sincronizarTarea(sql, userId, t, accion) {
   try {
-    const r = await fetch(url, { signal: ctl.signal, redirect: 'error' });
-    if (!r.ok) throw Error('Google no aceptó el enlace (revisá que sea la dirección secreta en formato iCal).');
-    const buf = await r.arrayBuffer();
-    if (buf.byteLength > MAX_BYTES) throw Error('El calendario es demasiado grande para leerlo.');
-    return new TextDecoder().decode(buf);
-  } catch (e) { if (e.name === 'AbortError') throw Error('Google tardó demasiado en responder. Probá de nuevo.'); throw e; }
-  finally { clearTimeout(to); }
+    const tk = await accesoPara(userId, sql);
+    if (!tk) return 'sin_conexion';
+    const [c] = await sql`SELECT zona_horaria FROM configuracion_usuario WHERE usuario_id=${userId}`;
+    const tz = c && c.zona_horaria || TZ_DEF;
+    if (accion === 'borrar') {
+      if (t.gcal_event_id) await api(tk, '/events/' + encodeURIComponent(t.gcal_event_id), { method: 'DELETE' });
+      return 'ok';
+    }
+    const ev = cuerpoEvento(t, tz);
+    if (accion === 'actualizar' && t.gcal_event_id) {
+      const r = await api(tk, '/events/' + encodeURIComponent(t.gcal_event_id), { method: 'PATCH', body: JSON.stringify(ev) });
+      if (r.ok) return 'ok';
+    }
+    const r = await api(tk, '/events', { method: 'POST', body: JSON.stringify(ev) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.id) return 'error';
+    await sql`UPDATE tareas SET gcal_event_id=${j.id} WHERE id=${t.id} AND usuario_id=${userId}`;
+    return 'ok';
+  } catch (e) { console.error('[gcal-sync]', e.message); return 'error'; }
 }
 
 export async function manejarGcal(action, p, user, sql) {
   if (!ACCIONES.includes(action)) return { handled: false };
-  const [cfg] = await sql`SELECT gcal_ical_url, zona_horaria FROM configuracion_usuario WHERE usuario_id=${user.id}`;
-  const tz = cfg && cfg.zona_horaria && tzValida(cfg.zona_horaria) ? cfg.zona_horaria : 'America/Argentina/Buenos_Aires';
 
-  if (action === 'gcalEstado') return { handled: true, data: { conectado: !!(cfg && cfg.gcal_ical_url) } };
-
-  if (action === 'gcalGuardar') {
-    const url = String(p.url || '').trim();
-    if (!URL_OK.test(url)) throw Error('Ese no parece el enlace secreto en formato iCal de Google Calendar. Debe empezar con https://calendar.google.com/calendar/ical/ y terminar en basic.ics');
-    const txt = await leerIcs(url);
-    if (!txt.includes('BEGIN:VCALENDAR')) throw Error('El enlace no devolvió un calendario válido.');
-    await sql`UPDATE configuracion_usuario SET gcal_ical_url=${url}, actualizado=now() WHERE usuario_id=${user.id}`;
-    return { handled: true, data: { conectado: true, eventos: (txt.match(/BEGIN:VEVENT/g) || []).length } };
+  if (action === 'gcalEstado') {
+    const [c] = await sql`SELECT gcal_refresh_token IS NOT NULL AS conectado, gcal_email FROM configuracion_usuario WHERE usuario_id=${user.id}`;
+    return { handled: true, data: { conectado: !!(c && c.conectado), cuenta: c && c.gcal_email || null } };
   }
-
+  if (action === 'gcalAuthUrl') {
+    const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT(), response_type: 'code', scope: SCOPE, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state: firmarEstado(user.id) });
+    return { handled: true, data: { url: 'https://accounts.google.com/o/oauth2/v2/auth?' + q } };
+  }
   if (action === 'gcalQuitar') {
-    await sql`UPDATE configuracion_usuario SET gcal_ical_url=NULL, actualizado=now() WHERE usuario_id=${user.id}`;
+    const [c] = await sql`SELECT gcal_refresh_token FROM configuracion_usuario WHERE usuario_id=${user.id}`;
+    try { if (c && c.gcal_refresh_token) await fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(descifrar(c.gcal_refresh_token)), { method: 'POST' }); } catch { /* ya revocado */ }
+    await sql`UPDATE configuracion_usuario SET gcal_refresh_token=NULL, gcal_email=NULL, actualizado=now() WHERE usuario_id=${user.id}`;
     return { handled: true, data: { conectado: false } };
   }
-
-  // gcalEventos: { desde:'YYYY-MM-DD', hasta:'YYYY-MM-DD' } (máximo 62 días)
-  if (!cfg || !cfg.gcal_ical_url) return { handled: true, data: { conectado: false, eventos: [] } };
+  // gcalEventos: { desde, hasta } YYYY-MM-DD, máximo 62 días. No incluye los eventos que creó la propia app (ya aparecen como tareas).
   const f = v => { const s = String(v || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw Error('Fecha inválida'); return s; };
   const d0 = f(p.desde), d1 = f(p.hasta);
-  const desdeMs = Date.parse(d0 + 'T00:00:00Z') - 864e5, hastaMs = Date.parse(d1 + 'T23:59:59Z') + 864e5;
-  if (!(hastaMs > desdeMs) || hastaMs - desdeMs > 66 * 864e5) throw Error('Rango de fechas inválido');
-  const evs = parsear(await leerIcs(cfg.gcal_ical_url), tz);
-  const reemplazos = new Set(evs.filter(e => e.recId && e.uid).map(e => e.uid + '|' + e.recId.ms));
+  if (Date.parse(d1) < Date.parse(d0) || Date.parse(d1) - Date.parse(d0) > 62 * 864e5) throw Error('Rango de fechas inválido');
+  const tk = await accesoPara(user.id, sql);
+  if (!tk) return { handled: true, data: { conectado: false, eventos: [] } };
+  const [c] = await sql`SELECT zona_horaria FROM configuracion_usuario WHERE usuario_id=${user.id}`;
+  const tz = c && c.zona_horaria || TZ_DEF;
+  const q = new URLSearchParams({ timeMin: new Date(Date.parse(d0 + 'T00:00:00Z') - 864e5).toISOString(), timeMax: new Date(Date.parse(d1 + 'T00:00:00Z') + 2 * 864e5).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250', timeZone: tz });
+  const r = await api(tk, '/events?' + q);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Error('No se pudo leer Google Calendar');
+  const aLocal = (iso) => { const x = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(iso)).map(y => [y.type, y.value])); return { fecha: `${x.year}-${x.month}-${x.day}`, hora: `${x.hour}:${x.minute}` }; };
   const out = [];
-  for (const e of evs) {
-    if (e.estado === 'CANCELLED') continue;
-    for (const i of expandir(e, desdeMs, hastaMs, tz)) {
-      if (!e.recId && e.uid && reemplazos.has(e.uid + '|' + i.ms)) continue;
-      const ini = e.ini.dia ? { fecha: new Date(i.ms).toISOString().slice(0, 10), hora: '' } : aLocal(i.ms, tz);
-      let finF = ini.fecha, finH = '';
-      if (e.ini.dia) finF = new Date(i.fin - 864e5).toISOString().slice(0, 10); else if (i.fin > i.ms) { const l = aLocal(i.fin, tz); finF = l.fecha; finH = l.hora; }
-      // un evento de varios días aparece en cada día que cubre
-      const dias = []; let c = Date.parse(ini.fecha + 'T00:00:00Z'); const ultimo = Date.parse(finF + 'T00:00:00Z');
-      for (let n = 0; n < 31 && c <= Math.max(c, ultimo); n++, c += 864e5) { dias.push(new Date(c).toISOString().slice(0, 10)); if (c >= ultimo) break; }
-      for (const dia of dias) if (dia >= d0 && dia <= d1) out.push({ fecha: dia, hora: e.ini.dia ? '' : (dia === ini.fecha ? ini.hora : ''), hasta: dia === finF ? finH : '', todoElDia: !!e.ini.dia, titulo: e.titulo || '(sin título)', lugar: e.lugar || '' });
+  for (const e of j.items || []) {
+    if (e.status === 'cancelled' || (e.extendedProperties && e.extendedProperties.private && e.extendedProperties.private.progresoTarea)) continue;
+    const todo = !!(e.start && e.start.date);
+    const ini = todo ? { fecha: e.start.date, hora: '' } : aLocal(e.start.dateTime);
+    const fin = todo ? { fecha: new Date(Date.parse(e.end.date + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10), hora: '' } : aLocal(e.end.dateTime);
+    for (let ms = Date.parse(ini.fecha + 'T00:00:00Z'), n = 0; ms <= Date.parse(fin.fecha + 'T00:00:00Z') && n < 31; ms += 864e5, n++) {
+      const dia = new Date(ms).toISOString().slice(0, 10);
+      if (dia >= d0 && dia <= d1) out.push({ fecha: dia, hora: todo || dia !== ini.fecha ? '' : ini.hora, hasta: todo || dia !== fin.fecha ? '' : fin.hora, todoElDia: todo, titulo: e.summary || '(sin título)', lugar: e.location || '' });
     }
   }
   out.sort((a, b) => (a.fecha + (a.hora || '00:00')).localeCompare(b.fecha + (b.hora || '00:00')));

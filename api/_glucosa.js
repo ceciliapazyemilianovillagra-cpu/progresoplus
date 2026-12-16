@@ -1,5 +1,5 @@
 // Glucemia (Accu-Chek) + cómo me siento, con análisis orientativo de IA (Gemini).
-// Las acciones las llama _arte.js desde su "default". La clave GEMINI_API_KEY es un secreto del Worker.
+// Las acciones las llama _extra.js desde su "default". La clave GEMINI_API_KEY es un secreto del Worker.
 import { logAiEvent } from './ai-events.js';
 import { manejarGcal } from './_gcal.js';
 

@@ -4,8 +4,8 @@
   "description": "Tu progreso, a tu ritmo.",
   "start_url": "/?source=homescreen",
   "display": "standalone",
-  "background_color": "#faf6ee",
-  "theme_color": "#193b2a",
+  "background_color": "#f4f8fb",
+  "theme_color": "#0f2a3d",
   "icons": [
     {
       "src": "/app-icon-512.png",

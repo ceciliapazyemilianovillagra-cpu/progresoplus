@@ -1,6 +1,6 @@
 // Progreso+ - modulo hub (Inicio): tablero con indicadores y graficos. La navegacion esta en el menu, no aca.
 let INICIO=null,INICIO_CARGANDO=false,INICIO_ULT=null;
-const MARRON='#e67339';
+const MARRON='#1f8a9e';
 const FRASES_INICIO=[
   {texto:'Un paso consciente hoy también es progreso.',referencia:'Progreso+ · hoy'},
   {texto:'Tu salud se construye con decisiones pequeñas y sostenidas.',referencia:'Progreso+ · constancia'},
@@ -21,7 +21,7 @@ let FRASE_IDX=Math.floor(Math.random()*FRASES_INICIO.length);
 function fraseInicioHtml(){const f=FRASES_INICIO[FRASE_IDX];return `<aside class="daily-note" id="fraseBox" aria-label="Frase para hoy"><div class="daily-note-body"><p class="daily-note-kicker">PARA HOY</p><blockquote>${esc(f.texto)}</blockquote><small>${esc(f.referencia)}</small></div><button class="daily-note-more" type="button" aria-label="Mostrar otra frase" title="Otra frase" onclick="otraFrase()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5M20 20v-4h-4"/></svg></button></aside>`}
 function otraFrase(){let n;do{n=Math.floor(Math.random()*FRASES_INICIO.length)}while(n===FRASE_IDX&&FRASES_INICIO.length>1);FRASE_IDX=n;const box=document.getElementById('fraseBox');if(box)box.outerHTML=fraseInicioHtml()}
 // Va a Cuerpo y baja hasta la lista de hábitos (para tildarlos o crear uno nuevo)
-function irAHabitos(){go('fisico');setTimeout(()=>{const el=document.getElementById('habitos');if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},60)}
+function irAHabitos(){go('habitos')}
 // Trae los datos del tablero. Si no cambiaron respecto de lo que ya se ve, no vuelve a dibujar (evita el parpadeo).
 async function cargarInicio(){
   if(INICIO_CARGANDO||!AUTH)return;
@@ -39,7 +39,7 @@ function diaLetra(ds){return ['D','L','M','X','J','V','S'][new Date(ds+'T12:00:0
 // grafico de barras. refLine = linea punteada marron (ej: lo que gastas por dia)
 function svgBarras(vals,labels,opt){
   opt=opt||{};const W=320,H=132,pad=14,base=H-20,max=Math.max(1,...vals,opt.ref||0),n=vals.length,bw=(W-pad*2)/n;let g='';
-  vals.forEach((v,i)=>{const h=Math.round(v/max*(base-14)),w=bw*.64,x=pad+i*bw+bw*.18,ult=i===n-1;g+=`<rect x="${x.toFixed(1)}" y="${base-h}" width="${w.toFixed(1)}" height="${Math.max(h,v>0?2:0)}" rx="4" fill="${ult?MARRON:'#e3d9c6'}"/><text x="${(x+w/2).toFixed(1)}" y="${H-5}" text-anchor="middle" font-size="10" fill="#8A8A93">${labels[i]}</text>`});
+  vals.forEach((v,i)=>{const h=Math.round(v/max*(base-14)),w=bw*.64,x=pad+i*bw+bw*.18,ult=i===n-1;g+=`<rect x="${x.toFixed(1)}" y="${base-h}" width="${w.toFixed(1)}" height="${Math.max(h,v>0?2:0)}" rx="4" fill="${ult?MARRON:'#d9e6ee'}"/><text x="${(x+w/2).toFixed(1)}" y="${H-5}" text-anchor="middle" font-size="10" fill="#8A8A93">${labels[i]}</text>`});
   if(opt.ref){const y=base-Math.round(opt.ref/max*(base-14));g+=`<line x1="4" x2="${W-4}" y1="${y}" y2="${y}" stroke="${MARRON}" stroke-width="1.5" stroke-dasharray="4 4"/>`}
   return `<svg viewBox="0 0 ${W} ${H}" class="dash-svg" role="img" aria-label="${opt.aria||'Gráfico de barras'}">${g}</svg>`;
 }
@@ -55,28 +55,30 @@ function kpiLink(dest){return `href="#${dest}" onclick="go('${dest}');return fal
 function dashCard(titulo,sub,cuerpo,dest){return `<a class="dash-card dash-link" ${kpiLink(dest)}><h2>${titulo}<i class="dash-go">›</i></h2><p class="sub">${sub}</p>${cuerpo}</a>`}
 
 function hub(){
-  if(INICIO===null)setTimeout(cargarInicio,0);
-  const nombre=esc((AUTH?.user?.nombre||'').split(' ')[0]||''),hoy=today(),I=INICIO||INICIO_ULT,premium=!!AUTH?.settings?.recordatorios_premium,agendaActiva=premium||AUTH?.user?.rol==='admin',cargando='…';
-  const fechaDe=x=>x.vencimiento?x.vencimiento.slice(0,10):x.fecha;
-  const pend=DB.tareas.filter(x=>!x.hecha),deHoy=pend.filter(x=>fechaDe(x)===hoy),atras=pend.filter(x=>fechaDe(x)<hoy);
-  const pesos=DB.pesos.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)),ultimo=pesos[pesos.length-1],objetivo=AUTH?.settings?.peso_objetivo_kg?Number(AUTH.settings.peso_objetivo_kg):null;
-  const bal=calcularBalanceCalorico([]),tdee=bal?bal.tdee:0;
-  const habs=DB.habitos.filter(h=>h.activo!==false&&h.activo!=='false'&&habitDue(h)),habHechos=habs.filter(h=>DB.habitoLogs.some(l=>String(l.habito_id)===String(h.id)&&l.fecha===hoy)).length;
-
-  const cab=`<div class="hub-top"><div class="hub-greet"><h1>Hola, ${nombre}</h1><p class="hub-sub">Así venís hoy.</p></div><button class="home-task-cta" onclick="openForm('tareas')" aria-label="Crear una tarea nueva"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><b>Nueva tarea</b></button></div>`;
-
-  const kTareas=agendaActiva?`<a class="kpi k-brown" ${kpiLink('recordatorios')}><small>Tareas para hoy</small><b>${deHoy.length}</b><span>${atras.length?atras.length+' atrasada'+(atras.length===1?'':'s'):'Nada atrasado'}</span></a>`:'';
-  let kcalSub='';if(I){if(!bal)kcalSub='Completá tus datos en Cuerpo';else if(!I.kcalHoy)kcalSub='Sin comidas hoy';else{const d=I.kcalHoy-tdee;kcalSub=d<-100?'Déficit de '+Math.abs(d)+' kcal':d>100?'Superávit de '+d+' kcal':'Mantenimiento'}}
-  const kCal=`<a class="kpi" ${kpiLink('nutricion')}><small>Calorías de hoy</small><b>${I?I.kcalHoy+(bal?' <i>/ '+tdee+'</i>':''):cargando}</b><span>${kcalSub}</span></a>`;
-  const falta=ultimo&&objetivo?+(ultimo.kg-objetivo).toFixed(1):null;
-  const kPeso=`<a class="kpi" ${kpiLink('fisico')}><small>Peso actual</small><b>${ultimo?ultimo.kg+' kg':'Sin datos'}</b><span>${falta==null?'Definí tu objetivo':falta>0?'Faltan '+falta+' kg':'¡Objetivo logrado!'}</span></a>`;
-
-  const btnHabitos=`<button class="hub-action" onclick="irAHabitos()"><span class="hub-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5 9.2 17 19 7"/></svg></span><span class="hub-action-txt"><b>Mis hábitos</b><small>${habs.length?habHechos+' de '+habs.length+' hechos hoy · tildalos o creá uno':'Creá tu primer hábito'}</small></span><i aria-hidden="true">›</i></button>`;
-  const btnArte=`<button class="hub-action" onclick="go('artistico')"><span class="hub-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span class="hub-action-txt"><b>Actividad artística</b><small>Tu plan musical de 8 semanas</small></span><i aria-hidden="true">›</i></button>`;
-  const btnEnergia=`<button class="hub-action" onclick="go('energia')"><span class="hub-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-7z"/></svg></span><span class="hub-action-txt"><b>Energía y plenitud</b><small>Sueño, movimiento y hábitos de vitalidad</small></span><i aria-hidden="true">›</i></button>`;
-
-  return `<section class="view on hub-view hub-compact">${cab}${fraseInicioHtml()}
-<div class="dash-kpis">${kTareas}${kCal}${kPeso}</div>
-<div class="hub-actions">${btnHabitos}${btnArte}${btnEnergia}</div>
-</section>`;
+  if(typeof GLUC!=='undefined'&&GLUC===null)setTimeout(glucCargar,0);
+  if(typeof GCAL!=='undefined'&&GCAL.conectado===null)setTimeout(gcalEstadoCargar,0);
+  const nombre=esc((AUTH?.user?.nombre||'').split(' ')[0]||'');
+  const pesos=DB.pesos.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)),up=pesos[pesos.length-1];
+  const ug=(typeof GLUC!=='undefined'&&GLUC&&GLUC[0])?GLUC[0]:null;
+  const subAz=ug?'Último: '+ug.valor_mgdl+' mg/dL · '+fmt(ug.fecha):'Nivel, fecha y hora';
+  const subPe=up?'Último: '+String(up.kg).replace('.',',')+' kg · '+fmt(up.fecha):'Cargalo en segundos';
+  return `<section class="view on hub-view hub-compact hub-b"><div class="hub-top"><div class="hub-greet"><h1>Hola, ${nombre}</h1></div></div>${fraseInicioHtml()}
+<div class="hub-grid">
+<button class="hub-big hub-big-az" onclick="abrirGlucosa()"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg></i><b>Azúcar en sangre</b><small>${subAz}</small></button>
+<button class="hub-big" onclick="abrirPesoRapido()"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14l2 14H3z"/><path d="M9 11a3 3 0 0 1 6 0"/><path d="m12 11 2-2"/></svg></i><b>Peso</b><small>${subPe}</small></button>
+<button class="hub-small" onclick="abrirLecturaMisa()"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19V5.5"/></svg></i><b>Lecturas del día</b></button>
+<button class="hub-small" onclick="repAbrir()"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="M9 14h6M9 17h4"/></svg></i><b>Reporte PDF</b></button>
+</div></section>`;
+}
+// Peso rápido: solo kilos y fecha
+function abrirPesoRapido(){
+  const d=$('#modal');
+  d.innerHTML=`<form method="dialog" onsubmit="return false"><h2>Registrar peso</h2><label class="form-field">Peso (kg)<input id="pqK" type="number" inputmode="decimal" step="0.1" min="20" max="400" placeholder="Ej. 72,5" autofocus></label><label class="form-field">Fecha<input id="pqF" type="date" value="${today()}" max="${today()}"></label><div class="actions"><button type="button" class="cancel" onclick="$('#modal').close()">Cancelar</button><button type="button" class="save" onclick="guardarPesoRapido()">Guardar</button></div></form>`;
+  d.showModal();setTimeout(()=>{const e=document.getElementById('pqK');if(e)e.focus()},60);
+}
+async function guardarPesoRapido(){
+  const kg=Number(String($('#pqK').value).replace(',','.'));
+  if(!(kg>=20&&kg<=400))return say('Escribí tu peso en kilos (entre 20 y 400)');
+  const f=$('#pqF').value||today();$('#modal').close();
+  await act('addPeso',{kg,fecha:f,nota:''},'Peso guardado');
 }

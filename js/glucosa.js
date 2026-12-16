@@ -7,7 +7,7 @@ function glucEstado(v){return v<54?{c:'g-bajo',t:'Muy bajo'}:v<70?{c:'g-bajo',t:
 async function glucCargar(){
   try{const [a,b]=await Promise.all([api('glucListar'),api('glucAnalisisListar')]);GLUC=a;GLUC_AN=b}
   catch(e){GLUC=[];GLUC_AN=[]}
-  if(typeof view!=='undefined'&&view==='fisico')render();
+  if(typeof view!=='undefined'&&(view==='fisico'||view==='hub'))render();
 }
 function cuerpoGlucosaHtml(){
   if(GLUC===null)setTimeout(glucCargar,0);
@@ -31,12 +31,12 @@ function abrirGlucosa(id){
 <label class="form-field">Valor del Accu-Chek (mg/dL)<input id="glV" type="number" inputmode="numeric" min="20" max="600" placeholder="Ej. 112" value="${r.valor_mgdl||''}"></label>
 <label class="form-field">Fecha<input id="glF" type="date" value="${r.fecha||today()}"></label>
 <label class="form-field">Hora<input id="glH" type="time" value="${r.hora||hh}"></label>
-<label class="form-field">¿Cuándo te medís?<select id="glM">${Object.entries(GLUC_MOMENTOS).map(([k,l])=>`<option value="${k}" ${(r.momento||'ayunas')===k?'selected':''}>${l}</option>`).join('')}</select></label>
+<details class="gl-mas" ${x?'open':''}><summary>Cómo me siento y más detalles (opcional)</summary><label class="form-field">¿Cuándo te medís?<select id="glM">${Object.entries(GLUC_MOMENTOS).map(([k,l])=>`<option value="${k}" ${(r.momento||'ayunas')===k?'selected':''}>${l}</option>`).join('')}</select></label>
 <div class="form-field">¿Qué sentís? (tocá los que apliquen)<div class="chip-group" id="glS">${Object.entries(GLUC_SINTOMAS).map(([k,l])=>`<button type="button" class="chip ${(r.sintomas||[]).includes(k)?'on':''}" data-s="${k}" onclick="this.classList.toggle('on')">${l}</button>`).join('')}</div></div>
 <label class="form-field">Con tus palabras<textarea id="glSe" placeholder="Ej. me sentí mareado después del almuerzo">${esc(r.sensacion||'')}</textarea></label>
-<label class="form-field">Nota (comida, medicación, ejercicio…)<input id="glN" placeholder="Opcional" value="${esc(r.nota||'')}"></label>
+<label class="form-field">Nota (comida, medicación, ejercicio…)<input id="glN" placeholder="Opcional" value="${esc(r.nota||'')}"></label></details>
 <div class="actions">${x?'<button type="button" class="danger" onclick="glucBorrar(\''+x.id+'\')">Eliminar</button>':''}<button type="button" class="cancel" onclick="$(\'#modal\').close()">Cancelar</button><button type="button" class="save" onclick="glucGuardar(${x?"'"+x.id+"'":''})">Guardar</button></div></form>`;
-  d.showModal();
+  d.showModal();setTimeout(()=>{const e=document.getElementById("glV");if(e&&!e.value)e.focus()},60);
 }
 async function glucGuardar(id){
   const v=Math.round(Number($('#glV').value));
