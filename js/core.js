@@ -8,7 +8,7 @@ const LOGO_URL='/app-icon.svg';
 
 let DB={tareas:[],pesos:[],entrenamientos:[],habitos:[],habitoLogs:[],diario:[],comidas:[]},AUTH=null,view='hub',verArchivados=false,calMonth=new Date(),calSel=null,USERS=[],AI_MONITOR=null;
 const $=s=>document.querySelector(s),today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'}),esc=s=>String(s??'').replace(/[&<>'"]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[x])),fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('es-AR',{day:'numeric',month:'short'});
-document.querySelector('.brand').innerHTML='<img src="'+LOGO_URL+'" alt="Logo Progreso+">Progreso+';
+document.querySelector('.brand').innerHTML='<img src="'+LOGO_URL+'" alt="Logo Progreso+">Progreso+';document.querySelector('.sidebar-brand').innerHTML='<img src="'+LOGO_URL+'" alt="" class="sb-logo">Progreso+';
 async function api(action,p={}){let r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action,...p})});let j=await r.json();if(!j.ok)throw Error(j.error);return j.data}
 function busy(x,label){$('#load').classList.toggle('show',x);if(x)$('#loadLabel').textContent=label||'Procesando…'}
 function say(x){let t=$('#toast');t.textContent=x;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
@@ -22,3 +22,5 @@ function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'
 function go(v){if(v==='inicio')v='fisico';if(v==='hub')INICIO=null;if(v==='analizar')return quickFoodPhoto();if(v==='motivacion')return goMotivacionInicio();view=v;render();if(v==='config')loadAiMonitoring();if(v==='fisico')loadRutinas();if(v==='finanzas')cargarFinanzas(!!FIN);if(v==='bandeja')cargarBandeja();if(v==='nutricion')cargarNutricion();if(v==='recordatorios'&&AUTH?.settings?.recordatorios_premium)cargarWhatsappUsage();if(v==='config'&&AUTH?.user?.rol==='admin')cargarWhatsappUsage()}
 
 function moverAccionesDeSummary(){document.querySelectorAll('#main details>summary>.mod-sec-action').forEach(a=>{const d=a.closest('details');if(!d||!d.parentNode)return;const w=document.createElement('div');w.className='mod-wrap';d.parentNode.insertBefore(w,d);w.appendChild(d);a.removeAttribute('onclick');w.appendChild(a)})}
+
+document.addEventListener('click',e=>{if(e.target.closest('#sidebar button')||e.target.id==='menuVelo'||e.target.closest('.sidebar-brand'))document.body.classList.remove('menu-abierto')});

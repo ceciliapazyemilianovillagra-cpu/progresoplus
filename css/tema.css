@@ -603,3 +603,25 @@ body.tm-abierto{overflow:hidden}
 .cg-mc>b{font-size:13px;color:#0f2a3d}.cg-mc.fuera{background:#f4f8fb}.cg-mc.fuera>b{color:#9fb8c6}.cg-mc.hoy>b{background:#1f8a9e;color:#fff;border-radius:999px;width:24px;height:24px;line-height:24px;text-align:center}
 .cg-mc small{color:#5d7384;font-size:11px}
 @media(max-width:700px){.cg-grid{grid-template-columns:40px repeat(7,minmax(0,1fr))}.cg-ev{font-size:10px;padding:2px 3px}.cg-mc{min-height:70px}}
+
+/* Menú hamburguesa en el celular (la barra inferior se va) */
+.burger{display:none;background:none;border:0;padding:6px;margin-right:6px;color:#0f2a3d;cursor:pointer}
+.burger svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}
+.menu-velo{display:none}
+@media(max-width:899px){
+  .tabbar{display:none!important}
+  .burger{display:inline-grid;place-items:center}
+  .sidebar{display:flex!important;flex-direction:column;gap:2px;position:fixed!important;top:0!important;left:0!important;bottom:0!important;width:270px!important;max-width:84vw;padding:calc(env(safe-area-inset-top,0px) + 24px) 14px 24px!important;background:#0a1f2e!important;z-index:70;transform:translateX(-105%);transition:transform .22s ease;overflow-y:auto;border-radius:0 22px 22px 0!important;box-shadow:none}
+  .sidebar .sidebar-brand{color:#fff!important;margin-bottom:18px}
+  .sidebar button{color:#b9cdd9!important;display:flex!important;align-items:center;gap:12px;padding:13px 12px!important;font-size:15px!important}
+  .sidebar button.on{background:#fff!important;color:#0f2a3d!important}
+  .sidebar .solo-compu{display:none!important}
+  .sidebar button{background:none!important;border:0!important;border-radius:12px!important;text-align:left;font:inherit;font-weight:700;width:100%;cursor:pointer}
+  .sidebar button svg{width:20px!important;height:20px!important;flex:none;fill:none!important;stroke:currentColor!important;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .sidebar-brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:800;padding:0 10px}
+  .sidebar-logo{width:36px!important;height:36px!important;display:grid;place-items:center;flex:none}
+  body.menu-abierto .sidebar{transform:none;box-shadow:0 0 40px #0008}
+  body.menu-abierto .menu-velo{display:block;position:fixed;inset:0;background:#0a1f2e99;z-index:60}
+  main,#main{padding-bottom:28px!important}
+}
+.sb-logo{width:36px;height:36px;border-radius:10px;flex:none;display:block}
